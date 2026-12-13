@@ -1,6 +1,6 @@
 # Contacalorie
 
-App web per diario delle calorie, piano settimanale e pasti tipici. Funziona su telefono e computer, anche offline, e si installa sulla schermata Home.
+App web per il piano alimentare settimanale: Piano, Pasti tipici, Alimenti e Impostazioni. Funziona su telefono e computer, anche offline, e si installa sulla schermata Home.
 
 ## Pubblicarla su GitHub Pages
 
@@ -19,4 +19,4 @@ Con il piano gratuito di GitHub, per usare Pages il repository deve essere pubbl
 
 - Ogni dispositivo salva i dati nel proprio browser: telefono e computer non si sincronizzano da soli.
 - **Impostazioni → Esporta backup / Importa backup** per salvare i dati o spostarli tra dispositivi.
-- **Impostazioni → Password e dati iniziali** scarica un nuovo `index.html` con i dati attuali e, se vuoi, una nuova password: caricalo su GitHub al posto del vecchio.
+- **Impostazioni → Password** scarica un nuovo `index.html` con i dati attuali protetti dalla nuova password: caricalo su GitHub al posto del vecchio.
