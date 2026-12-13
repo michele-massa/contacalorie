@@ -648,6 +648,33 @@ async function putRemote(sha) {
   if (!r.ok) throw codeErr("offline");
   return (await r.json()).content.sha;
 }
+/* alimenti in arrivo (file in-arrivo.json del ramo «dati», scritto dalla skill di Claude) */
+async function takeInbox() {
+  try {
+    const r = await gh("GET", "/contents/in-arrivo.json?ref=" + REPO.branch);
+    if (!r.ok) return;
+    const j = await r.json();
+    let items = [];
+    try { items = JSON.parse(td.decode(b64d(String(j.content || "").replace(/\s/g, "")))); } catch (e) { items = []; }
+    const names = [];
+    (Array.isArray(items) ? items : []).forEach(it => {
+      const name = String((it && it.name) || "").trim(), kcal = num(it && it.kcal);
+      if (!name || kcal == null) return;
+      const doc = { name: name, kcal: kcal, prot: num(it.prot) || 0, carb: num(it.carb) || 0, fat: num(it.fat) || 0 };
+      if (it.note) doc.note = String(it.note);
+      const id = Object.keys(db.foods).find(x => norm(db.foods[x].name) === norm(name));
+      db.foods[id || "f" + uid("")] = doc; names.push(name);
+    });
+    if (names.length) {
+      db.updated = new Date().toISOString(); persist(); sync.dirty = true; saveSync();
+      const sha = await putRemote(sync.lastSha);
+      if (!sha) return;
+      sync.lastSha = sha; sync.dirty = false; saveSync();
+      render(); toast(names.length === 1 ? "Aggiunto dalla foto: «" + names[0] + "»." : "Aggiunti dalla foto " + names.length + " alimenti: " + names.join(", ") + ".");
+    }
+    await gh("DELETE", "/contents/in-arrivo.json", { message: "Alimenti in arrivo caricati nell'app", sha: j.sha, branch: REPO.branch });
+  } catch (e) {}
+}
 async function syncNow() {
   if (!syncOn()) { setSyncState("off"); return; }
   if (syncBusy) { syncAgain = true; return; }
@@ -672,6 +699,7 @@ async function syncNow() {
       const sha = await putRemote(remote ? remote.sha : null);
       if (sha) { sync.lastSha = sha; sync.dirty = false; saveSync(); break; }
     }
+    if (hasToken()) await takeInbox();
     sync.lastOk = new Date().toISOString(); saveSync();
     setSyncState(!hasToken() ? "link" : sync.dirty ? "pending" : "ok");
   } catch (e) {
