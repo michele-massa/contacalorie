@@ -156,6 +156,15 @@ dialog.sheet::backdrop { background: rgba(10, 15, 25, .5); }
 
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--tip-bg); color: var(--tip-fg); padding: 10px 14px; border-radius: 10px; font-size: .95rem; z-index: 30; max-width: calc(100vw - 32px); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); display: flex; gap: 14px; align-items: center; }
 .toastbtn { font: inherit; font-weight: 700; color: var(--bar-warn); background: none; border: 0; padding: 2px 4px; cursor: pointer; white-space: nowrap; }
+.syncchip { font: inherit; font-size: .8rem; font-weight: 600; border: 1px solid var(--line-2); border-radius: 999px; padding: 4px 10px 4px 8px; background: var(--surface); color: var(--fg-2); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+.syncchip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.syncchip[data-state="ok"]::before { background: var(--good-fg); }
+.syncchip[data-state="busy"]::before, .syncchip[data-state="pending"]::before { background: var(--bar); }
+.syncchip[data-state="offline"]::before { background: var(--bar-warn); }
+.syncchip[data-state="key"]::before, .syncchip[data-state="token"]::before { background: var(--bar-bad); }
+.syncchip[data-state="key"], .syncchip[data-state="token"] { color: var(--bad-fg); border-color: var(--bad-fg); }
+ol.steps { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+ol.steps a { color: var(--link); font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .bottomnav { display: none; }
 
@@ -202,7 +211,7 @@ dialog.sheet::backdrop { background: rgba(10, 15, 25, .5); }
 </div>
 <div class="app" id="app" lang="it" hidden>
   <header class="topbar">
-    <h1>Contacalorie</h1>
+    <div class="row"><h1>Contacalorie</h1><button type="button" class="syncchip" id="sync-chip" hidden></button></div>
     <nav class="tabs" role="tablist" aria-label="Sezioni">
       <button class="tab" role="tab" type="button" data-tab="piano">Piano</button>
       <button class="tab" role="tab" type="button" data-tab="pasti">Pasti tipici</button>
@@ -296,7 +305,7 @@ function toast(msg, action) {
 /* Accetta sia i dati della versione precedente (v1) sia quelli attuali (v2). */
 function normalize(d) {
   d = d && typeof d === "object" ? d : {};
-  const out = { version: 2, foods: {}, plans: {}, meals: {}, settings: {} };
+  const out = { version: 2, updated: typeof d.updated === "string" ? d.updated : "", foods: {}, plans: {}, meals: {}, settings: {} };
   Object.keys(d.foods || {}).forEach(id => {
     const f = d.foods[id]; if (!f || !String(f.name || "").trim()) return;
     out.foods[id] = { name: String(f.name).trim(), kcal: num(f.kcal) || 0, prot: num(f.prot) || 0, carb: num(f.carb) || 0, fat: num(f.fat) || 0 };
@@ -339,7 +348,11 @@ function persist() {
   try { localStorage.setItem(LS2, JSON.stringify(db)); }
   catch (e) { toast("Non riesco a salvare: la memoria del browser non è disponibile."); }
 }
-function commit(msg, action) { persist(); render(); if (msg) toast(msg, action); }
+function commit(msg, action) {
+  db.updated = new Date().toISOString(); persist();
+  if (syncOn()) { sync.dirty = true; saveSync(); setSyncState("pending"); scheduleSync(1500); }
+  render(); if (msg) toast(msg, action);
+}
 function buildIndex() { IDX = new Map(); Object.keys(db.foods).forEach(id => { const f = db.foods[id]; const k = norm(f.name); if (!IDX.has(k)) IDX.set(k, Object.assign({ id: id }, f)); }); }
 const sortedFoods = () => Object.keys(db.foods).map(id => Object.assign({ id: id }, db.foods[id])).sort((a, b) => coll.compare(a.name, b.name));
 const sortedPlans = () => Object.keys(db.plans).map(id => ({ id: id, p: db.plans[id] })).sort((a, b) => coll.compare(a.p.name, b.p.name));
@@ -560,6 +573,185 @@ function eachRowList(fn) { Object.values(db.plans).forEach(p => DAYS.forEach(([k
 function usage(name) { let n = 0; const o = norm(name); eachRowList(rows => rows.forEach(r => { if (norm(r.food) === o) n++; })); return n; }
 function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(rows => rows.forEach(r => { if (norm(r.food) === o) r.food = newName; })); }
 
+/* ---------- sincronizzazione tra dispositivi (GitHub, ramo «dati») ---------- */
+const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
+const SYNC_LS = "contacalorie-sync";
+const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
+const te = new TextEncoder(), td = new TextDecoder();
+const b64e = buf => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const b64d = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+let sync = (() => { try { return JSON.parse(lsGet(SYNC_LS) || "null"); } catch (e) { return null; } })();
+let syncState = "off", syncTimer = 0, syncBusy = false, syncAgain = false;
+const syncOn = () => !!(sync && sync.token && sync.key);
+function saveSync() { try { if (sync) localStorage.setItem(SYNC_LS, JSON.stringify(sync)); else localStorage.removeItem(SYNC_LS); } catch (e) {} }
+const SYNC_TXT = {
+  off: "Sincronizzazione non attiva su questo dispositivo.", ok: "Sincronizzato.", busy: "Sincronizzo…", pending: "Ci sono modifiche da sincronizzare.",
+  offline: "Nessuna connessione: sincronizzo appena torna la rete.", key: "La password è cambiata su un altro dispositivo: riattiva la sincronizzazione qui sotto.",
+  token: "GitHub rifiuta il token (scaduto, revocato o senza permesso di scrittura): riattiva la sincronizzazione con un token nuovo."
+};
+const fmtWhen = iso => { const d = new Date(iso); return isNaN(d) ? "" : pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + " alle " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); };
+function drawChip() {
+  const c = document.getElementById("sync-chip"); if (!c) return;
+  const st = syncOn() ? syncState : "off";
+  c.hidden = false; c.dataset.state = st;
+  c.textContent = { off: "Non sincronizzato", ok: "Sincronizzato", busy: "Sincronizzo…", pending: "Da sincronizzare", offline: "Offline", key: "Errore sincronizzazione", token: "Errore sincronizzazione" }[st] || "Sincronizzato";
+  c.title = SYNC_TXT[st] || "";
+  const line = document.getElementById("sync-status");
+  if (line) line.textContent = (SYNC_TXT[st] || "") + (syncOn() && sync.lastOk && (st === "ok" || st === "pending") ? " Ultimo controllo: " + fmtWhen(sync.lastOk) + "." : "");
+}
+function setSyncState(s) { syncState = s; drawChip(); }
+function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
+function gh(method, path, body, token) {
+  const headers = { Authorization: "Bearer " + (token || sync.token), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  if (body) headers["Content-Type"] = "application/json";
+  return fetch("https://api.github.com/repos/" + REPO.owner + "/" + REPO.repo + path, { method: method, cache: "no-store", headers: headers, body: body ? JSON.stringify(body) : undefined });
+}
+const codeErr = (code, msg) => Object.assign(new Error(msg || code), { code: code });
+async function deriveSyncKey(pw) {
+  const base = await crypto.subtle.importKey("raw", te.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: te.encode("contacalorie-sync|" + REPO.owner + "/" + REPO.repo), iterations: 310000, hash: "SHA-256" }, base, 256);
+  return b64e(bits);
+}
+const aesKey = k => crypto.subtle.importKey("raw", b64d(k || sync.key), "AES-GCM", false, ["encrypt", "decrypt"]);
+async function encryptData(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, await aesKey(), te.encode(JSON.stringify(obj)));
+  return { v: 1, updated: obj.updated || "", iv: b64e(iv), ct: b64e(ct) };
+}
+async function decryptData(file, key) {
+  try { const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(file.iv) }, await aesKey(key), b64d(file.ct)); return JSON.parse(td.decode(pt)); }
+  catch (e) { throw codeErr("key"); }
+}
+async function fetchRemote(token) {
+  let r;
+  try { r = await gh("GET", "/contents/" + REPO.path + "?ref=" + REPO.branch, null, token); } catch (e) { throw codeErr("offline"); }
+  if (r.status === 404) return null;
+  if (r.status === 401 || r.status === 403) throw codeErr("token");
+  if (!r.ok) throw codeErr("offline");
+  const j = await r.json();
+  return { sha: j.sha, file: JSON.parse(atob(String(j.content || "").replace(/\s/g, ""))) };
+}
+async function putRemote(sha) {
+  const file = await encryptData(db);
+  let r;
+  try { r = await gh("PUT", "/contents/" + REPO.path, { message: "Dati aggiornati " + new Date().toISOString(), content: btoa(JSON.stringify(file)), branch: REPO.branch, sha: sha || undefined }); }
+  catch (e) { throw codeErr("offline"); }
+  if (r.status === 409 || r.status === 422) return null;
+  if (r.status === 401 || r.status === 403 || r.status === 404) throw codeErr("token");
+  if (!r.ok) throw codeErr("offline");
+  return (await r.json()).content.sha;
+}
+async function syncNow() {
+  if (!syncOn()) { setSyncState("off"); return; }
+  if (syncBusy) { syncAgain = true; return; }
+  syncBusy = true; setSyncState("busy");
+  try {
+    for (let round = 0; round < 3; round++) {
+      const remote = await fetchRemote();
+      if (remote && remote.sha !== sync.lastSha) {
+        const data = await decryptData(remote.file);
+        if (!sync.dirty || (data.updated || "") >= (db.updated || "")) {
+          const wasDirty = sync.dirty;
+          if (wasDirty) { try { localStorage.setItem(LS2 + "-copia-prima-della-sincronizzazione", JSON.stringify(db)); } catch (e) {} }
+          db = normalize(data); persist();
+          sync.lastSha = remote.sha; sync.dirty = false; saveSync();
+          render();
+          toast(wasDirty ? "Sull'altro dispositivo c'erano modifiche più recenti: ho tenuto quelle." : "Dati aggiornati dall'altro dispositivo.");
+          break;
+        }
+        sync.lastSha = remote.sha;
+      }
+      if (remote && !sync.dirty) break;
+      const sha = await putRemote(remote ? remote.sha : null);
+      if (sha) { sync.lastSha = sha; sync.dirty = false; saveSync(); break; }
+    }
+    sync.lastOk = new Date().toISOString(); saveSync();
+    setSyncState(sync.dirty ? "pending" : "ok");
+  } catch (e) {
+    setSyncState(e && (e.code === "key" || e.code === "token") ? e.code : "offline");
+  } finally {
+    syncBusy = false;
+    if (syncAgain) { syncAgain = false; scheduleSync(800); }
+  }
+}
+function countsText(d) { return Object.keys(d.plans || {}).length + " piani, " + Object.keys(d.meals || {}).length + " pasti tipici, " + Object.keys(d.foods || {}).length + " alimenti"; }
+async function activateSync(token, pw, btn) {
+  token = String(token || "").trim();
+  if (!token) { toast("Incolla il token di GitHub."); return; }
+  if (!pw) { toast("Scrivi la password dell'app."); return; }
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Controllo…";
+  const fail = msg => { toast(msg); btn.disabled = false; btn.textContent = label; };
+  try {
+    if (!(await window.__checkPassword(pw))) return fail("La password dell'app non è corretta.");
+    let r;
+    try { r = await gh("GET", "", null, token); } catch (e) { return fail("Nessuna connessione: riprova quando sei online."); }
+    if (r.status === 401) return fail("Token non valido: controlla di averlo copiato tutto.");
+    if (!r.ok) return fail("Il token non vede il repository «contacalorie»: in «Repository access» sceglilo tra i repository.");
+    const info = await r.json();
+    if (!info.permissions || !info.permissions.push) return fail("Il token non può scrivere: nei permessi, «Contents» deve essere «Read and write».");
+    const key = await deriveSyncKey(pw);
+    let remote;
+    try { remote = await fetchRemote(token); } catch (e) { return fail(e.code === "token" ? "Il token non può leggere i dati del repository." : "Nessuna connessione: riprova quando sei online."); }
+    if (!remote) {
+      sync = { token: token, key: key, lastSha: null, dirty: true }; saveSync();
+      render(); await syncNow();
+      if (syncState === "token") { sync = null; saveSync(); setSyncState("off"); render(); return fail("GitHub non accetta scritture con questo token: nei permessi, «Contents» deve essere «Read and write», e il repository «contacalorie» deve essere tra quelli scelti."); }
+      toast(syncState === "ok" ? "Sincronizzazione attiva: i dati di questo dispositivo ora sono online." : "Sincronizzazione attiva, ma il primo invio non è riuscito: riprovo da solo.");
+      return;
+    }
+    let data;
+    try { data = await decryptData(remote.file, key); } catch (e) { return fail("I dati online sono protetti da un'altra password: usa la password con cui li hai attivati sull'altro dispositivo."); }
+    btn.disabled = false; btn.textContent = label;
+    let chosen = false;
+    const choose = useOnline => {
+      chosen = true;
+      sync = { token: token, key: key, lastSha: remote.sha, dirty: !useOnline }; saveSync();
+      if (useOnline) { db = normalize(data); persist(); }
+      else { db.updated = new Date().toISOString(); persist(); }
+      closeSheet(); render(); syncNow();
+      toast(useOnline ? "Sincronizzazione attiva: ora vedi i dati online." : "Sincronizzazione attiva: i dati di questo dispositivo sostituiscono quelli online.");
+    };
+    openSheet("Ci sono già dati online", [
+      h("div", { class: "sheet-sec" },
+        h("p", null, "Online: " + countsText(data) + (data.updated ? ", ultima modifica il " + fmtWhen(data.updated) : "") + "."),
+        h("p", null, "Su questo dispositivo: " + countsText(db) + (db.updated ? ", ultima modifica il " + fmtWhen(db.updated) : "") + "."),
+        h("p", { class: "hint" }, "Scegli quali dati tenere: da qui in poi tutti i dispositivi useranno gli stessi.")),
+      h("div", { class: "sheet-sec" },
+        h("button", { type: "button", class: "btn wide", onclick: () => choose(true) }, "Usa i dati online"),
+        h("button", { type: "button", class: "btn ghost wide", onclick: () => choose(false) }, "Usa i dati di questo dispositivo"),
+        h("p", { class: "hint" }, "«Usa i dati di questo dispositivo» sostituisce quelli online."))
+    ]);
+    dlg.addEventListener("close", () => { if (!chosen) toast("Sincronizzazione non attivata."); }, { once: true });
+  } catch (e) { fail("Qualcosa non ha funzionato: riprova."); }
+}
+function syncCard() {
+  if (syncOn()) {
+    return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"),
+      h("p", { id: "sync-status" }, ""),
+      h("p", { class: "hint" }, "Le modifiche si salvano anche online (nel tuo repository GitHub, cifrate con la password) e compaiono sugli altri dispositivi sincronizzati quando li apri."),
+      h("div", { class: "row wrap" },
+        h("button", { type: "button", class: "btn", onclick: () => syncNow() }, "Sincronizza ora"),
+        armed("Disattiva su questo dispositivo", "Confermi?", () => { sync = null; saveSync(); setSyncState("off"); render(); toast("Sincronizzazione disattivata su questo dispositivo."); }, "ghost")),
+      (syncState === "key" || syncState === "token") ? setupForm("Riattiva") : null);
+  }
+  return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"),
+    h("p", null, "Per vedere le stesse modifiche su telefono e computer, attiva la sincronizzazione una volta su ogni dispositivo. I dati vengono salvati nel tuo repository GitHub, cifrati con la password dell'app."),
+    setupForm("Attiva sincronizzazione"));
+}
+function setupForm(btnLabel) {
+  const tok = h("input", { type: "password", class: "inp", id: "sy-token", autocomplete: "off", placeholder: "github_pat_…", spellcheck: "false" });
+  const pw = h("input", { type: "password", class: "inp", id: "sy-pw", autocomplete: "current-password" });
+  const btn = h("button", { type: "submit", class: "btn" }, btnLabel);
+  return h("form", { class: "sheet-sec", onsubmit: e => { e.preventDefault(); activateSync(tok.value, pw.value, btn); } },
+    h("ol", { class: "steps" },
+      h("li", null, h("a", { href: TOKEN_URL, target: "_blank", rel: "noopener" }, "Apri GitHub per creare il token"), " (nome e permesso sono già compilati)."),
+      h("li", null, "In «Repository access» scegli «Only select repositories» e seleziona «contacalorie»."),
+      h("li", null, "Premi «Generate token», copia il token e incollalo qui sotto.")),
+    h("div", { class: "grid2" }, field("Token GitHub", tok), field("Password dell'app", pw)),
+    btn,
+    h("p", { class: "hint" }, "Attivala prima sul dispositivo con i dati giusti (quello dove hai fatto le modifiche), poi sugli altri. Il token resta solo su questo dispositivo."));
+}
+
 /* ---------- Piano ---------- */
 function renderPiano() {
   const plan = currentPlan(), s = db.settings, dk = ui.day, out = [];
@@ -685,7 +877,7 @@ function profileCalc(s) {
   return r;
 }
 function renderImpostazioni() {
-  const s = db.settings, out = [];
+  const s = db.settings, out = [syncCard()];
   const numIn = (key, label, required) => field(label, h("input", { type: "number", class: "inp", id: "set-" + key, min: "0", step: "any", inputmode: "decimal", value: s[key] == null ? "" : String(s[key]), onchange: e => {
     const n = num(e.target.value);
     if (n == null || n <= 0) { if (required) { toast("Scrivi un numero maggiore di zero."); render(); return; } delete s[key]; }
@@ -752,6 +944,7 @@ function rebuildPage(a, b) {
       window.__rememberSalt(blob.salt);
       ["pw-new", "pw-new2"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
       toast("Scaricato il nuovo index.html: caricalo su GitHub al posto del vecchio.");
+      if (syncOn()) deriveSyncKey(a).then(k => { sync.key = k; sync.dirty = true; db.updated = new Date().toISOString(); persist(); saveSync(); syncNow(); });
     });
   }).catch(() => toast("Non riesco a leggere la pagina: apri l'app dal suo indirizzo su GitHub e riprova."));
 }
@@ -856,6 +1049,7 @@ function render() {
   main.replaceChildren.apply(main, RENDER[ui.tab]().filter(Boolean));
   window.scrollTo(0, ui.resetScroll ? 0 : sy); ui.resetScroll = false;
   if (f) { const el = document.getElementById(f.id); if (el && el !== document.activeElement) { try { el.focus({ preventScroll: true }); if (f.s != null) el.setSelectionRange(f.s, f.e); } catch (e) {} } }
+  drawChip();
   document.querySelectorAll("[data-tab]").forEach(b => {
     const on = b.getAttribute("data-tab") === ui.tab;
     if (b.classList.contains("tab")) b.setAttribute("aria-selected", on ? "true" : "false");
@@ -873,6 +1067,12 @@ document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click",
 window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (t !== ui.tab) setTab(t); });
 
 load();
+document.getElementById("sync-chip").addEventListener("click", () => setTab("impostazioni"));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && syncOn()) scheduleSync(200); });
+window.addEventListener("online", () => { if (syncOn()) scheduleSync(300); });
+setInterval(() => { if (document.visibilityState === "visible" && syncOn()) syncNow(); }, 60000);
+syncState = syncOn() ? (sync.dirty ? "pending" : "ok") : "off";
+if (syncOn()) scheduleSync(300);
 const startTab = location.hash.slice(1);
 ui.tab = TABS.indexOf(startTab) >= 0 ? startTab : "piano";
 render();
@@ -905,6 +1105,7 @@ render();
       return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
     }).then(function (ct) { return { v: 1, iter: iter, salt: b64e(salt), iv: b64e(iv), ct: b64e(ct) }; });
   };
+  window.__checkPassword = function (pw) { return decryptSeed(pw).then(function () { return true; }, function () { return false; }); };
   window.__rememberSalt = function (salt) { if (lsGet(FLAG)) lsSet(FLAG + "-next", salt); };
   window.__lockApp = function () { lsSet(FLAG, null); lsSet(FLAG + "-next", null); location.reload(); };
   var started = false;

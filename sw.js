@@ -1,5 +1,5 @@
 /* Contacalorie: funziona anche offline. La pagina si aggiorna dalla rete quando c'è connessione. */
-var CACHE = "contacalorie-v2";
+var CACHE = "contacalorie-v3";
 var CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
@@ -11,6 +11,7 @@ self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") return;
   var url = new URL(req.url);
+  if (url.hostname === "api.github.com") return;
   var isPage = req.mode === "navigate" || (url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname));
   if (isPage) {
     e.respondWith(fetch(req).then(function (res) {
