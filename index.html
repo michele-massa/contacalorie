@@ -578,6 +578,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
+const APP_VERSION = "14/12/2026 11:40";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -601,9 +602,10 @@ const fmtWhen = iso => { const d = new Date(iso); return isNaN(d) ? "" : pad2(d.
 function drawChip() {
   const c = document.getElementById("sync-chip"); if (!c) return;
   c.hidden = false; c.dataset.state = syncState;
-  c.textContent = CHIP_TXT[syncState] || "Sincronizzato"; c.title = SYNC_TXT[syncState] || "";
+  const t = sync.lastOk ? new Date(sync.lastOk) : null;
+  c.textContent = (CHIP_TXT[syncState] || "Sincronizzato") + (syncState === "ok" && t && !isNaN(t) ? " " + pad2(t.getHours()) + ":" + pad2(t.getMinutes()) : ""); c.title = SYNC_TXT[syncState] || "";
   const line = document.getElementById("sync-status");
-  if (line) line.textContent = (SYNC_TXT[syncState] || "") + (sync.lastOk && syncState === "ok" ? " Ultimo controllo: " + fmtWhen(sync.lastOk) + "." : "");
+  if (line) line.textContent = (SYNC_TXT[syncState] || "") + (sync.lastOk && syncState === "ok" ? " Ultimo controllo: " + fmtWhen(sync.lastOk) + "." : "") + (sync.remoteUpdated ? " Ultima modifica salvata online: " + fmtWhen(sync.remoteUpdated) + "." : "");
 }
 function setSyncState(s) { const was = syncState; syncState = s; drawChip(); if (was !== s && ui.tab === "impostazioni" && (was === "link" || s === "link" || s === "token" || was === "token")) render(); }
 function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
@@ -634,8 +636,9 @@ async function decryptPayload(file) {
   return obj && obj.db ? { db: obj.db, token: obj.token || null } : { db: obj, token: null };
 }
 async function fetchRemote() {
-  let r = await gh("GET", "/contents/" + REPO.path + "?ref=" + REPO.branch);
-  if ((r.status === 401 || r.status === 403) && sync.token) r = await gh("GET", "/contents/" + REPO.path + "?ref=" + REPO.branch, null, null);
+  const url = () => "/contents/" + REPO.path + "?ref=" + REPO.branch + "&t=" + Date.now();
+  let r = await gh("GET", url());
+  if ((r.status === 401 || r.status === 403) && sync.token) r = await gh("GET", url(), null, null);
   if (r.status === 404) return null;
   if (!r.ok) throw codeErr("offline");
   const j = await r.json();
@@ -651,7 +654,7 @@ async function putRemote(sha) {
 /* alimenti in arrivo (file in-arrivo.json del ramo «dati», scritto dalla skill di Claude) */
 async function takeInbox() {
   try {
-    const r = await gh("GET", "/contents/in-arrivo.json?ref=" + REPO.branch);
+    const r = await gh("GET", "/contents/in-arrivo.json?ref=" + REPO.branch + "&t=" + Date.now());
     if (!r.ok) return;
     const j = await r.json();
     let items = [];
@@ -682,8 +685,13 @@ async function syncNow() {
   try {
     for (let round = 0; round < 3; round++) {
       const remote = await fetchRemote();
+      if (remote && remote.sha !== sync.lastSha && !sync.dirty && db.updated && (remote.file.updated || "") < db.updated) {
+        /* copia online più vecchia di quella che ho (lettura arrivata prima del mio ultimo salvataggio): la ignoro e ricontrollo tra poco */
+        scheduleSync(5000); break;
+      }
       if (remote && remote.sha !== sync.lastSha) {
         const p = await decryptPayload(remote.file);
+        sync.remoteUpdated = p.db.updated || remote.file.updated || "";
         if (p.token && p.token !== sync.token && !sync.badToken) sync.token = p.token;
         if (!sync.dirty || (p.db.updated || "") >= (db.updated || "")) {
           const changed = JSON.stringify(normalize(p.db)) !== JSON.stringify(db);
@@ -697,7 +705,7 @@ async function syncNow() {
       if (!hasToken()) break;
       if (remote && !sync.dirty) break;
       const sha = await putRemote(remote ? remote.sha : null);
-      if (sha) { sync.lastSha = sha; sync.dirty = false; saveSync(); break; }
+      if (sha) { sync.lastSha = sha; sync.dirty = false; sync.remoteUpdated = db.updated || ""; saveSync(); break; }
     }
     if (hasToken()) await takeInbox();
     sync.lastOk = new Date().toISOString(); saveSync();
@@ -728,7 +736,8 @@ function syncCard() {
     h("button", { type: "button", class: "btn ghost", onclick: () => window.__lockApp() }, "Blocca e riapri con la password"));
   if (hasToken() && syncState !== "token") return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"), status,
     h("p", { class: "hint" }, "Ogni modifica si salva da sola online (nel tuo repository GitHub, cifrata con la password) e compare sugli altri dispositivi."),
-    h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn ghost", onclick: () => syncNow() }, "Sincronizza ora")));
+    h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn ghost", onclick: () => syncNow() }, "Sincronizza ora")),
+    h("p", { class: "hint" }, "Versione dell'app: " + APP_VERSION + ". Deve essere uguale su tutti i dispositivi."));
   const tok = h("input", { type: "password", class: "inp", id: "sy-token", autocomplete: "off", spellcheck: "false", placeholder: "github_pat_…", "aria-label": "Token GitHub" });
   const btn = h("button", { type: "submit", class: "btn" }, "Collega");
   return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"), status,
@@ -1153,7 +1162,13 @@ if (incoming) takeIncomingFood();
     });
   }
   if ("serviceWorker" in navigator && location.protocol === "https:") {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", function () { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
+        document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") reg.update().catch(function () {}); });
+      }).catch(function () {});
+    });
   }
 })();
 </script>
