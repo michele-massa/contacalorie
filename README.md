@@ -1,6 +1,6 @@
 # Contacalorie
 
-App web per il piano alimentare settimanale: Piano, Pasti tipici, Alimenti e Impostazioni. Funziona su telefono e computer, anche offline, e si installa sulla schermata Home.
+App web per il piano alimentare settimanale: Piano, Pasti tipici, Alimenti, Note e Impostazioni. Funziona su telefono e computer, anche offline, e si installa sulla schermata Home.
 
 ## Pubblicarla su GitHub Pages
 

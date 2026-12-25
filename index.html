@@ -134,6 +134,9 @@ textarea.inp { resize: vertical; min-height: 4.5em; }
 .fitem small { color: var(--muted); font-size: .84rem; grid-column: 1; }
 .fitem .kc { grid-row: 1 / span 2; grid-column: 2; }
 
+/* note */
+textarea.notetext { display: block; resize: none; overflow: hidden; min-height: 6.5em; line-height: 1.5; field-sizing: content; }
+
 /* finestra (sheet) */
 dialog.sheet { border: 0; padding: 0; width: min(560px, calc(100vw - 32px)); max-height: 86vh; border-radius: 18px; background: var(--surface); color: var(--fg); box-shadow: 0 20px 60px rgba(0, 0, 0, .3); overflow: hidden; }
 dialog.sheet[open] { display: flex; flex-direction: column; }
@@ -186,8 +189,8 @@ ol.steps a { color: var(--link); font-weight: 600; }
   .big { font-size: 2.6rem; }
   .frow { grid-template-columns: minmax(0, 1fr) 5.6em 3.6em 36px; gap: 6px; }
   .weektbl .mh { display: none; }
-  .bottomnav { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
-  .bottomnav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .74rem; font-weight: 600; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 8px 2px 7px; min-height: 60px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .bottomnav { display: grid; grid-template-columns: repeat(5, auto); position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .bottomnav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .7rem; font-weight: 600; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 8px 2px 7px; min-height: 60px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .bottomnav svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .bottomnav button[aria-current="page"] { color: var(--link); }
   .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
@@ -216,6 +219,7 @@ ol.steps a { color: var(--link); font-weight: 600; }
       <button class="tab" role="tab" type="button" data-tab="piano">Piano</button>
       <button class="tab" role="tab" type="button" data-tab="pasti">Pasti tipici</button>
       <button class="tab" role="tab" type="button" data-tab="alimenti">Alimenti</button>
+      <button class="tab" role="tab" type="button" data-tab="note">Note</button>
       <button class="tab" role="tab" type="button" data-tab="impostazioni">Impostazioni</button>
     </nav>
   </header>
@@ -224,6 +228,7 @@ ol.steps a { color: var(--link); font-weight: 600; }
     <button type="button" data-tab="piano"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Piano</span></button>
     <button type="button" data-tab="pasti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v6a3 3 0 0 0 6 0V3M8 3v18"/><path d="M18 3c-2 2-3 5-3 8h3v10"/></svg><span>Pasti tipici</span></button>
     <button type="button" data-tab="alimenti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5c-1.6-1.6-4.6-1.5-6 1-2 3.2-1 9 2 12 1.2 1.1 2.6 1.1 4 .3 1.4.8 2.8.8 4-.3 3-3 4-8.8 2-12-1.4-2.5-4.4-2.6-6-1z"/><path d="M12 7.5c0-2.2 1.2-3.7 3.2-4.5"/></svg><span>Alimenti</span></button>
+    <button type="button" data-tab="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Note</span></button>
     <button type="button" data-tab="impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h4M13 17h7"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="10.5" cy="17" r="2.5"/></svg><span>Impostazioni</span></button>
   </nav>
   <dialog class="sheet" id="sheet"></dialog>
@@ -238,7 +243,7 @@ const LS2 = "contacalorie-v2", LS1 = "contacalorie-v1";
 const DAYS = [["lun", "Lunedì"], ["mar", "Martedì"], ["mer", "Mercoledì"], ["gio", "Giovedì"], ["ven", "Venerdì"], ["sab", "Sabato"], ["dom", "Domenica"]];
 const MEALS = [["colazione", "Colazione"], ["pranzo", "Pranzo"], ["cena", "Cena"], ["spuntini", "Spuntini"]];
 const DEFAULTS = { kcal: 2000, prot: 100, carb: 250, fat: 70, bmiLimit: 18.5 };
-const TABS = ["piano", "pasti", "alimenti", "impostazioni"];
+const TABS = ["piano", "pasti", "alimenti", "note", "impostazioni"];
 
 /* ---------- utilità ---------- */
 const norm = s => String(s == null ? "" : s).trim().toLowerCase();
@@ -305,13 +310,14 @@ function toast(msg, action) {
 /* Accetta sia i dati della versione precedente (v1) sia quelli attuali (v2). */
 function normalize(d) {
   d = d && typeof d === "object" ? d : {};
-  const out = { version: 2, updated: typeof d.updated === "string" ? d.updated : "", foods: {}, plans: {}, meals: {}, settings: {} };
+  const out = { version: 2, updated: typeof d.updated === "string" ? d.updated : "", foods: {}, plans: {}, meals: {}, notes: {}, settings: {} };
   Object.keys(d.foods || {}).forEach(id => {
     const f = d.foods[id]; if (!f || !String(f.name || "").trim()) return;
     out.foods[id] = { name: String(f.name).trim(), kcal: num(f.kcal) || 0, prot: num(f.prot) || 0, carb: num(f.carb) || 0, fat: num(f.fat) || 0 };
     if (f.note) out.foods[id].note = String(f.note);
   });
   Object.keys(d.meals || {}).forEach(id => { const m = d.meals[id]; if (m) out.meals[id] = { name: String(m.name || "Pasto").trim() || "Pasto", rows: cleanRows(m.rows) }; });
+  Object.keys(d.notes || {}).forEach(id => { const n = d.notes[id]; if (n && String(n.text || "").trim()) out.notes[id] = { text: String(n.text), created: String(n.created || ""), updated: String(n.updated || "") }; });
   const s = d.settings || {};
   let current = s.currentPlan || s.activePlanId || null;
   if (d.version === 2) {
@@ -342,15 +348,20 @@ function load() {
   if (r2) { try { data = normalize(JSON.parse(r2)); } catch (e) { data = null; } }
   if (!data && r1) { try { data = normalize(JSON.parse(r1)); } catch (e) { data = null; } }
   if (!data) data = normalize(window.__SEED || {});
+  /* primo avvio con le note: rilegge i dati online, dove possono esserci già note scritte da un altro dispositivo */
+  if (r2 && r2.indexOf('"notes":') < 0) { sync.lastSha = null; saveSync(); }
   db = data; persist();
 }
 function persist() {
   try { localStorage.setItem(LS2, JSON.stringify(db)); }
   catch (e) { toast("Non riesco a salvare: la memoria del browser non è disponibile."); }
 }
-function commit(msg, action) {
+function saveChange() {
   db.updated = new Date().toISOString(); persist();
   if (syncOn()) { sync.dirty = true; saveSync(); setSyncState("pending"); scheduleSync(1500); }
+}
+function commit(msg, action) {
+  saveChange();
   render(); if (msg) toast(msg, action);
 }
 function buildIndex() { IDX = new Map(); Object.keys(db.foods).forEach(id => { const f = db.foods[id]; const k = norm(f.name); if (!IDX.has(k)) IDX.set(k, Object.assign({ id: id }, f)); }); }
@@ -578,7 +589,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "14/12/2026 11:40";
+const APP_VERSION = "25/12/2026 19:00";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -645,11 +656,14 @@ async function fetchRemote() {
   return { sha: j.sha, file: JSON.parse(atob(String(j.content || "").replace(/\s/g, ""))) };
 }
 async function putRemote(sha) {
+  const sent = db.updated;
   const r = await gh("PUT", "/contents/" + REPO.path, { message: "Dati aggiornati " + new Date().toISOString(), content: btoa(JSON.stringify(await encryptPayload())), branch: REPO.branch, sha: sha || undefined });
   if (r.status === 409 || r.status === 422) return null;
   if (r.status === 401 || r.status === 403 || r.status === 404) throw codeErr("token");
   if (!r.ok) throw codeErr("offline");
-  return (await r.json()).content.sha;
+  const saved = (await r.json()).content.sha;
+  sync.lastSha = saved; sync.remoteUpdated = sent; sync.dirty = db.updated !== sent; saveSync(); /* resta da salvare se nel frattempo è cambiato qualcosa */
+  return saved;
 }
 /* alimenti in arrivo (file in-arrivo.json del ramo «dati», scritto dalla skill di Claude) */
 async function takeInbox() {
@@ -672,7 +686,6 @@ async function takeInbox() {
       db.updated = new Date().toISOString(); persist(); sync.dirty = true; saveSync();
       const sha = await putRemote(sync.lastSha);
       if (!sha) return;
-      sync.lastSha = sha; sync.dirty = false; saveSync();
       render(); toast(names.length === 1 ? "Aggiunto dalla foto: «" + names[0] + "»." : "Aggiunti dalla foto " + names.length + " alimenti: " + names.join(", ") + ".");
     }
     await gh("DELETE", "/contents/in-arrivo.json", { message: "Alimenti in arrivo caricati nell'app", sha: j.sha, branch: REPO.branch });
@@ -694,8 +707,10 @@ async function syncNow() {
         sync.remoteUpdated = p.db.updated || remote.file.updated || "";
         if (p.token && p.token !== sync.token && !sync.badToken) sync.token = p.token;
         if (!sync.dirty || (p.db.updated || "") >= (db.updated || "")) {
-          const changed = JSON.stringify(normalize(p.db)) !== JSON.stringify(db);
-          db = normalize(p.db); persist(); sync.dirty = false;
+          const next = normalize(p.db), keep = !p.db.notes && Object.keys(db.notes).length > 0;
+          if (keep) next.notes = db.notes; /* salvato da una versione dell'app senza note: tengo le mie */
+          const changed = JSON.stringify(next) !== JSON.stringify(db);
+          db = next; persist(); sync.dirty = keep;
           if (changed) { render(); toast("Dati aggiornati dall'altro dispositivo."); }
         }
         sync.lastSha = remote.sha;
@@ -705,7 +720,7 @@ async function syncNow() {
       if (!hasToken()) break;
       if (remote && !sync.dirty) break;
       const sha = await putRemote(remote ? remote.sha : null);
-      if (sha) { sync.lastSha = sha; sync.dirty = false; sync.remoteUpdated = db.updated || ""; saveSync(); break; }
+      if (sha) break;
     }
     if (hasToken()) await takeInbox();
     sync.lastOk = new Date().toISOString(); saveSync();
@@ -864,6 +879,38 @@ function renderAlimenti() {
   ];
 }
 
+/* ---------- Note ---------- */
+function growNote(el) {
+  if (window.CSS && CSS.supports && CSS.supports("field-sizing", "content")) return;
+  const y = window.scrollY; el.style.height = "auto"; el.style.height = (el.scrollHeight + 2) + "px"; window.scrollTo(0, y);
+}
+function renderNote() {
+  const list = Object.keys(db.notes).map(id => ({ id: id, n: db.notes[id] })).sort((a, b) => a.n.created < b.n.created ? 1 : -1);
+  const out = [h("section", { class: "card" },
+    h("div", { class: "row between wrap" }, h("h2", null, "Note"),
+      h("button", { type: "button", class: "btn", onclick: () => {
+        const empty = list.find(({ n }) => !n.text.trim()), id = empty ? empty.id : "n" + uid(""), now = new Date().toISOString();
+        if (!empty) { db.notes[id] = { text: "", created: now, updated: now }; render(); }
+        const el = document.getElementById("note-" + id); if (el) el.focus();
+      } }, "+ Nuova nota")),
+    list.length ? null : h("p", { class: "empty" }, "Nessuna nota. Le note si salvano da sole mentre scrivi."))];
+  list.forEach(({ id, n }) => {
+    const when = h("span", { class: "hint" }, n.text ? "Modificata il " + fmtWhen(n.updated) : "Nuova nota");
+    out.push(h("section", { class: "card" },
+      h("textarea", { class: "inp notetext", id: "note-" + id, placeholder: "Scrivi qui…", "aria-label": "Nota", value: n.text, oninput: e => {
+        const cur = db.notes[id] || (db.notes[id] = { text: "", created: n.created, updated: "" });
+        cur.text = e.target.value; cur.updated = new Date().toISOString();
+        when.textContent = "Modificata il " + fmtWhen(cur.updated); growNote(e.target); saveChange();
+      } }),
+      h("div", { class: "row between" }, when, armed("Elimina", "Confermi?", () => {
+        const saved = db.notes[id]; delete db.notes[id];
+        if (!saved || !saved.text.trim()) { commit(); return; }
+        commit("Nota eliminata.", { label: "Annulla", fn: () => { db.notes[id] = saved; commit(); } });
+      }, "sm"))));
+  });
+  return out;
+}
+
 /* ---------- Impostazioni ---------- */
 function profileCalc(s) {
   const w = num(s.weight), hcm = num(s.height), a = num(s.age), lim = num(s.bmiLimit) || 18.5, hm = hcm > 0 ? hcm / 100 : null;
@@ -901,7 +948,7 @@ function renderImpostazioni() {
   out.push(h("section", { class: "card" }, h("h2", null, "Backup"),
     h("p", null, "I dati sono salvati in questo browser. Telefono e computer non si sincronizzano da soli: per spostarli esporta il backup su un dispositivo e importalo sull'altro."),
     h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn", onclick: exportBackup }, "Esporta backup"), h("button", { type: "button", class: "btn ghost", onclick: () => { file.value = ""; file.click(); } }, "Importa backup"), file),
-    h("p", { class: "hint" }, "«Importa backup» sostituisce piani, pasti tipici, alimenti e impostazioni di questo dispositivo con quelli del file.")));
+    h("p", { class: "hint" }, "«Importa backup» sostituisce piani, pasti tipici, alimenti, note e impostazioni di questo dispositivo con quelli del file.")));
   const p1 = h("input", { type: "password", class: "inp", id: "pw-new", autocomplete: "new-password" }), p2 = h("input", { type: "password", class: "inp", id: "pw-new2", autocomplete: "new-password" });
   out.push(h("section", { class: "card" }, h("h2", null, "Password"),
     h("p", null, "Per cambiare password l'app scarica un nuovo index.html con i dati di adesso, protetti dalla nuova password. Caricalo su GitHub al posto del vecchio."),
@@ -925,7 +972,7 @@ function onBackupFile(e) {
   f.text().then(txt => {
     const d = JSON.parse(txt);
     if (!d || typeof d !== "object" || !d.foods || !(d.plans || d.plan)) throw new Error("file non valido");
-    const prev = db; db = normalize(d); ui.day = todayKey();
+    const prev = db; db = normalize(d); if (!d.notes) db.notes = clone(prev.notes); ui.day = todayKey();
     commit("Backup importato: " + Object.keys(db.plans).length + " piani, " + Object.keys(db.meals).length + " pasti tipici, " + Object.keys(db.foods).length + " alimenti.", { label: "Annulla", fn: () => { db = prev; commit(); } });
   }).catch(() => toast("File non valido: scegli un backup esportato da Contacalorie."));
 }
@@ -1038,13 +1085,14 @@ function exportPdf(mode, dk) {
 
 /* ---------- rendering e navigazione ---------- */
 const ui = { tab: "piano", day: todayKey(), foodQ: "", mealQ: "", openMeals: new Set(), resetScroll: false };
-const RENDER = { piano: renderPiano, pasti: renderPasti, alimenti: renderAlimenti, impostazioni: renderImpostazioni };
+const RENDER = { piano: renderPiano, pasti: renderPasti, alimenti: renderAlimenti, note: renderNote, impostazioni: renderImpostazioni };
 function render() {
   buildIndex();
   const a = document.activeElement, f = a && a.id && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !dlg.contains(a) ? { id: a.id, s: null, e: null } : null;
   if (f) { try { f.s = a.selectionStart; f.e = a.selectionEnd; } catch (e) {} }
   const sy = window.scrollY, main = document.getElementById("main");
   main.replaceChildren.apply(main, RENDER[ui.tab]().filter(Boolean));
+  main.querySelectorAll("textarea.notetext").forEach(growNote);
   window.scrollTo(0, ui.resetScroll ? 0 : sy); ui.resetScroll = false;
   if (f) { const el = document.getElementById(f.id); if (el && el !== document.activeElement) { try { el.focus({ preventScroll: true }); if (f.s != null) el.setSelectionRange(f.s, f.e); } catch (e) {} } }
   drawChip();
