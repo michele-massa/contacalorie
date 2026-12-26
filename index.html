@@ -134,6 +134,32 @@ textarea.inp { resize: vertical; min-height: 4.5em; }
 .fitem small { color: var(--muted); font-size: .84rem; grid-column: 1; }
 .fitem .kc { grid-row: 1 / span 2; grid-column: 2; }
 
+/* registro */
+.reglist { display: grid; }
+.regmonth { display: flex; justify-content: space-between; gap: 10px; padding: 14px 0 6px; border-bottom: 1px solid var(--line); }
+.regmonth:first-child { padding-top: 0; }
+.regmonth span:last-child { text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.regrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px; align-items: center; border-bottom: 1px solid var(--line); }
+.regrow:last-child { border-bottom: 0; }
+.regtoggle { font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; display: grid; grid-template-columns: 9px minmax(0, 1fr) auto 10px; gap: 10px; align-items: center; padding: 11px 6px 11px 2px; min-width: 0; min-height: 54px; -webkit-tap-highlight-color: transparent; }
+.regtoggle:focus-visible { outline: 2px solid var(--link); outline-offset: 0; border-radius: 9px; }
+.regtoggle .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line-2); }
+.dot.ok { background: var(--good-fg) !important; } .dot.under { background: var(--bar-warn) !important; } .dot.over { background: var(--bar-bad) !important; }
+.regtoggle .rk { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.regtoggle .rk small { font-family: var(--font-body); font-size: .85rem; font-weight: 400; color: var(--muted); }
+.regtoggle .chev { grid-row: auto; grid-column: auto; }
+.regtoggle[aria-expanded="true"] .chev { transform: rotate(-135deg); margin-top: 4px; }
+.regbody { grid-column: 1 / -1; display: grid; gap: 8px; padding: 2px 2px 14px 21px; }
+.regrow .btn.icon svg { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--surface-2); border-radius: 11px; padding: 4px; }
+.seg button { font: inherit; font-size: .92rem; font-weight: 600; border: 0; background: none; color: var(--fg-2); border-radius: 8px; padding: 8px 4px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.regchart svg { display: block; width: 100%; height: auto; }
+.regchart text { font-family: var(--font-body); font-size: 13px; fill: var(--fg-2); font-variant-numeric: tabular-nums; }
+.regchart .bar { fill: var(--bar); } .regchart .hit { fill: transparent; cursor: pointer; }
+.regchart .on .bar { fill: var(--accent); stroke: var(--fg); stroke-width: 1.5; }
+.regread { font-weight: 600; min-height: 1.45em; }
+
 /* note */
 textarea.notetext { display: block; resize: none; overflow: hidden; min-height: 6.5em; line-height: 1.5; field-sizing: content; }
 
@@ -189,7 +215,7 @@ ol.steps a { color: var(--link); font-weight: 600; }
   .big { font-size: 2.6rem; }
   .frow { grid-template-columns: minmax(0, 1fr) 5.6em 3.6em 36px; gap: 6px; }
   .weektbl .mh { display: none; }
-  .bottomnav { display: grid; grid-template-columns: repeat(5, auto); position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .bottomnav { display: grid; grid-template-columns: repeat(6, auto); position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
   .bottomnav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .7rem; font-weight: 600; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 8px 2px 7px; min-height: 60px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .bottomnav svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .bottomnav button[aria-current="page"] { color: var(--link); }
@@ -217,6 +243,7 @@ ol.steps a { color: var(--link); font-weight: 600; }
     <div class="row"><h1>Contacalorie</h1><button type="button" class="syncchip" id="sync-chip" hidden></button></div>
     <nav class="tabs" role="tablist" aria-label="Sezioni">
       <button class="tab" role="tab" type="button" data-tab="piano">Piano</button>
+      <button class="tab" role="tab" type="button" data-tab="registro">Registro</button>
       <button class="tab" role="tab" type="button" data-tab="pasti">Pasti tipici</button>
       <button class="tab" role="tab" type="button" data-tab="alimenti">Alimenti</button>
       <button class="tab" role="tab" type="button" data-tab="note">Note</button>
@@ -226,6 +253,7 @@ ol.steps a { color: var(--link); font-weight: 600; }
   <main id="main"></main>
   <nav class="bottomnav" aria-label="Sezioni">
     <button type="button" data-tab="piano"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Piano</span></button>
+    <button type="button" data-tab="registro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/></svg><span>Registro</span></button>
     <button type="button" data-tab="pasti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v6a3 3 0 0 0 6 0V3M8 3v18"/><path d="M18 3c-2 2-3 5-3 8h3v10"/></svg><span>Pasti tipici</span></button>
     <button type="button" data-tab="alimenti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5c-1.6-1.6-4.6-1.5-6 1-2 3.2-1 9 2 12 1.2 1.1 2.6 1.1 4 .3 1.4.8 2.8.8 4-.3 3-3 4-8.8 2-12-1.4-2.5-4.4-2.6-6-1z"/><path d="M12 7.5c0-2.2 1.2-3.7 3.2-4.5"/></svg><span>Alimenti</span></button>
     <button type="button" data-tab="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Note</span></button>
@@ -243,7 +271,7 @@ const LS2 = "contacalorie-v2", LS1 = "contacalorie-v1";
 const DAYS = [["lun", "Lunedì"], ["mar", "Martedì"], ["mer", "Mercoledì"], ["gio", "Giovedì"], ["ven", "Venerdì"], ["sab", "Sabato"], ["dom", "Domenica"]];
 const MEALS = [["colazione", "Colazione"], ["pranzo", "Pranzo"], ["cena", "Cena"], ["spuntini", "Spuntini"]];
 const DEFAULTS = { kcal: 2000, prot: 100, carb: 250, fat: 70, bmiLimit: 18.5 };
-const TABS = ["piano", "pasti", "alimenti", "note", "impostazioni"];
+const TABS = ["piano", "registro", "pasti", "alimenti", "note", "impostazioni"];
 
 /* ---------- utilità ---------- */
 const norm = s => String(s == null ? "" : s).trim().toLowerCase();
@@ -310,7 +338,7 @@ function toast(msg, action) {
 /* Accetta sia i dati della versione precedente (v1) sia quelli attuali (v2). */
 function normalize(d) {
   d = d && typeof d === "object" ? d : {};
-  const out = { version: 2, updated: typeof d.updated === "string" ? d.updated : "", foods: {}, plans: {}, meals: {}, notes: {}, settings: {} };
+  const out = { version: 2, updated: typeof d.updated === "string" ? d.updated : "", foods: {}, plans: {}, meals: {}, notes: {}, registro: fixReg(d.registro), settings: {} };
   Object.keys(d.foods || {}).forEach(id => {
     const f = d.foods[id]; if (!f || !String(f.name || "").trim()) return;
     out.foods[id] = { name: String(f.name).trim(), kcal: num(f.kcal) || 0, prot: num(f.prot) || 0, carb: num(f.carb) || 0, fat: num(f.fat) || 0 };
@@ -341,30 +369,94 @@ function normalize(d) {
   out.settings = st;
   return out;
 }
-let db = null, IDX = new Map();
+/* registro: una voce per giorno. kcal/prot/carb/fat vengono dal piano, man sono le kcal corrette a mano;
+   src = ultima modifica dei dati da cui è calcolata la voce (tra due dispositivi vale la più recente). */
+const dayKey = d => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+const keyDate = k => { const a = k.split("-").map(Number); return new Date(a[0], a[1] - 1, a[2]); };
+const addDays = (k, n) => { const d = keyDate(k); d.setDate(d.getDate() + n); return dayKey(d); };
+const isKey = k => /^\d{4}-\d{2}-\d{2}$/.test(k || "");
+const weekKey = k => DAYS[(keyDate(k).getDay() + 6) % 7][0];
+function fixReg(r) {
+  const out = { start: r && isKey(r.start) ? r.start : "", days: {} }, src = (r && r.days) || {};
+  Object.keys(src).filter(isKey).sort().forEach(k => {
+    const e = src[k]; if (!e) return;
+    const o = { kcal: num(e.kcal) || 0, prot: num(e.prot) || 0, carb: num(e.carb) || 0, fat: num(e.fat) || 0, goal: num(e.goal) || 0, src: String(e.src || "") };
+    if (e.manAt) { o.man = num(e.man); o.manAt = String(e.manAt); }
+    out.days[k] = o;
+  });
+  return out;
+}
+function mergeReg(mine, other) {
+  mine = fixReg(mine); other = fixReg(other);
+  const days = {};
+  new Set(Object.keys(mine.days).concat(Object.keys(other.days))).forEach(k => {
+    const a = mine.days[k], b = other.days[k];
+    if (!a || !b) { days[k] = a || b; return; }
+    const e = Object.assign({}, a.src > b.src ? a : b), m = (a.manAt || "") > (b.manAt || "") ? a : b;
+    delete e.man; delete e.manAt;
+    if (m.manAt) { e.man = m.man; e.manAt = m.manAt; }
+    days[k] = e;
+  });
+  return fixReg({ start: [mine.start, other.start].filter(Boolean).sort()[0], days: days });
+}
+/* Salva nel registro i giorni finiti che mancano, con il piano com'era a mezzanotte. */
+function closeDays(state) {
+  state = state || db;
+  const today = dayKey(new Date()), reg = db.registro;
+  let changed = false, idx = null;
+  if (!reg.start) { reg.start = today; changed = true; }
+  for (let k = reg.start; k < today; k = addDays(k, 1)) {
+    const e = reg.days[k], upd = new Date(state.updated || NaN), src = upd < keyDate(addDays(k, 1)) ? state.updated : "";
+    if (e && !(src > e.src)) continue;
+    if (!idx) idx = foodIndex(state.foods);
+    const plan = state.plans[state.settings.currentPlan] || Object.values(state.plans)[0], c = calcDay(plan, weekKey(k), idx), r1 = n => Math.round(n * 10) / 10;
+    const n = { kcal: Math.round(c.kcal), prot: r1(c.prot), carb: r1(c.carb), fat: r1(c.fat), goal: state.settings.kcal || 0, src: src };
+    if (e && e.manAt) { n.man = e.man; n.manAt = e.manAt; }
+    reg.days[k] = n; changed = true;
+  }
+  if (changed) db.registro = fixReg(reg);
+  return changed;
+}
+/* Il registro si unisce giorno per giorno, quindi non tocca db.updated (che decide quale piano vince). */
+function saveReg() {
+  persist();
+  if (syncOn()) { sync.dirty = true; localRev++; saveSync(); setSyncState("pending"); scheduleSync(1500); }
+}
+function tickDays() { if (closeDays()) { saveReg(); if (ui.tab === "registro") render(); } }
+
+let db = null, IDX = new Map(), localRev = 0;
 function load() {
   let data = null;
   const r2 = lsGet(LS2), r1 = lsGet(LS1);
   if (r2) { try { data = normalize(JSON.parse(r2)); } catch (e) { data = null; } }
   if (!data && r1) { try { data = normalize(JSON.parse(r1)); } catch (e) { data = null; } }
   if (!data) data = normalize(window.__SEED || {});
-  /* primo avvio con le note: rilegge i dati online, dove possono esserci già note scritte da un altro dispositivo */
-  if (r2 && r2.indexOf('"notes":') < 0) { sync.lastSha = null; saveSync(); }
-  db = data; persist();
+  /* primo avvio con le note o con il registro: rilegge i dati online, dove possono esserci già quelli di un altro dispositivo */
+  if (r2 && (r2.indexOf('"notes":') < 0 || r2.indexOf('"registro":') < 0)) { sync.lastSha = null; saveSync(); }
+  db = data;
+  if (closeDays() && syncOn()) { sync.dirty = true; saveSync(); }
+  persist();
 }
 function persist() {
   try { localStorage.setItem(LS2, JSON.stringify(db)); }
   catch (e) { toast("Non riesco a salvare: la memoria del browser non è disponibile."); }
 }
 function saveChange() {
+  /* prima modifica dopo mezzanotte: i giorni finiti si registrano con i dati di prima della modifica */
+  const yesterday = addDays(dayKey(new Date()), -1);
+  if (db.registro.start && db.registro.start <= yesterday && !db.registro.days[yesterday]) {
+    let prev = null; try { prev = normalize(JSON.parse(lsGet(LS2))); } catch (e) {}
+    closeDays(prev || db);
+  }
   db.updated = new Date().toISOString(); persist();
-  if (syncOn()) { sync.dirty = true; saveSync(); setSyncState("pending"); scheduleSync(1500); }
+  if (syncOn()) { sync.dirty = true; localRev++; saveSync(); setSyncState("pending"); scheduleSync(1500); }
 }
 function commit(msg, action) {
   saveChange();
   render(); if (msg) toast(msg, action);
 }
-function buildIndex() { IDX = new Map(); Object.keys(db.foods).forEach(id => { const f = db.foods[id]; const k = norm(f.name); if (!IDX.has(k)) IDX.set(k, Object.assign({ id: id }, f)); }); }
+function foodIndex(foods) { const m = new Map(); Object.keys(foods).forEach(id => { const f = foods[id]; const k = norm(f.name); if (!m.has(k)) m.set(k, Object.assign({ id: id }, f)); }); return m; }
+function buildIndex() { IDX = foodIndex(db.foods); }
 const sortedFoods = () => Object.keys(db.foods).map(id => Object.assign({ id: id }, db.foods[id])).sort((a, b) => coll.compare(a.name, b.name));
 const sortedPlans = () => Object.keys(db.plans).map(id => ({ id: id, p: db.plans[id] })).sort((a, b) => coll.compare(a.p.name, b.p.name));
 const sortedMeals = () => Object.keys(db.meals).map(id => ({ id: id, m: db.meals[id] })).sort((a, b) => coll.compare(a.m.name, b.m.name));
@@ -383,19 +475,19 @@ function uniqueName(name, taken, selfName) {
 }
 
 /* ---------- calcoli ---------- */
-function calcRows(rows) {
+function calcRows(rows, idx) {
   const out = { kcal: 0, prot: 0, carb: 0, fat: 0, items: [] };
   (rows || []).forEach(r => {
-    const f = IDX.get(norm(r.food)), g = num(r.grams);
+    const f = (idx || IDX).get(norm(r.food)), g = num(r.grams);
     if (!f || g == null) { out.items.push({ kcal: null, missing: !f }); return; }
     const it = { kcal: f.kcal * g / 100, prot: f.prot * g / 100, carb: f.carb * g / 100, fat: f.fat * g / 100, missing: false };
     out.kcal += it.kcal; out.prot += it.prot; out.carb += it.carb; out.fat += it.fat; out.items.push(it);
   });
   return out;
 }
-function calcDay(plan, k) {
+function calcDay(plan, k, idx) {
   const out = { kcal: 0, prot: 0, carb: 0, fat: 0, meals: {} };
-  MEALS.forEach(([m]) => { const c = calcRows(plan.days[k][m]); out.meals[m] = c; out.kcal += c.kcal; out.prot += c.prot; out.carb += c.carb; out.fat += c.fat; });
+  MEALS.forEach(([m]) => { const c = calcRows(plan.days[k][m], idx); out.meals[m] = c; out.kcal += c.kcal; out.prot += c.prot; out.carb += c.carb; out.fat += c.fat; });
   return out;
 }
 
@@ -589,7 +681,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "25/12/2026 19:00";
+const APP_VERSION = "26/12/2026 09:30";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -656,13 +748,13 @@ async function fetchRemote() {
   return { sha: j.sha, file: JSON.parse(atob(String(j.content || "").replace(/\s/g, ""))) };
 }
 async function putRemote(sha) {
-  const sent = db.updated;
+  const sent = db.updated, rev = localRev;
   const r = await gh("PUT", "/contents/" + REPO.path, { message: "Dati aggiornati " + new Date().toISOString(), content: btoa(JSON.stringify(await encryptPayload())), branch: REPO.branch, sha: sha || undefined });
   if (r.status === 409 || r.status === 422) return null;
   if (r.status === 401 || r.status === 403 || r.status === 404) throw codeErr("token");
   if (!r.ok) throw codeErr("offline");
   const saved = (await r.json()).content.sha;
-  sync.lastSha = saved; sync.remoteUpdated = sent; sync.dirty = db.updated !== sent; saveSync(); /* resta da salvare se nel frattempo è cambiato qualcosa */
+  sync.lastSha = saved; sync.remoteUpdated = sent; sync.dirty = db.updated !== sent || localRev !== rev; saveSync(); /* resta da salvare se nel frattempo è cambiato qualcosa */
   return saved;
 }
 /* alimenti in arrivo (file in-arrivo.json del ramo «dati», scritto dalla skill di Claude) */
@@ -674,6 +766,7 @@ async function takeInbox() {
     let items = [];
     try { items = JSON.parse(td.decode(b64d(String(j.content || "").replace(/\s/g, "")))); } catch (e) { items = []; }
     const names = [];
+    if (closeDays()) saveReg();
     (Array.isArray(items) ? items : []).forEach(it => {
       const name = String((it && it.name) || "").trim(), kcal = num(it && it.kcal);
       if (!name || kcal == null) return;
@@ -706,17 +799,22 @@ async function syncNow() {
         const p = await decryptPayload(remote.file);
         sync.remoteUpdated = p.db.updated || remote.file.updated || "";
         if (p.token && p.token !== sync.token && !sync.badToken) sync.token = p.token;
+        const online = fixReg(p.db.registro), reg = mergeReg(db.registro, online), regNew = JSON.stringify(reg) !== JSON.stringify(online);
         if (!sync.dirty || (p.db.updated || "") >= (db.updated || "")) {
           const next = normalize(p.db), keep = !p.db.notes && Object.keys(db.notes).length > 0;
           if (keep) next.notes = db.notes; /* salvato da una versione dell'app senza note: tengo le mie */
-          const changed = JSON.stringify(next) !== JSON.stringify(db);
-          db = next; persist(); sync.dirty = keep;
-          if (changed) { render(); toast("Dati aggiornati dall'altro dispositivo."); }
-        }
+          next.registro = db.registro;
+          const changed = JSON.stringify(next) !== JSON.stringify(db), regChanged = JSON.stringify(reg) !== JSON.stringify(db.registro);
+          next.registro = reg;
+          db = next; persist(); sync.dirty = keep || regNew;
+          if (changed || regChanged) render();
+          if (changed) toast("Dati aggiornati dall'altro dispositivo.");
+        } else { db.registro = reg; persist(); }
         sync.lastSha = remote.sha;
         if (!p.token && sync.token) sync.dirty = true;
         saveSync();
       }
+      if (closeDays()) { persist(); sync.dirty = true; localRev++; saveSync(); if (ui.tab === "registro") render(); }
       if (!hasToken()) break;
       if (remote && !sync.dirty) break;
       const sha = await putRemote(remote ? remote.sha : null);
@@ -819,6 +917,108 @@ function renderPiano() {
       })))),
     h("dl", { class: "stats" }, h("dt", null, "Media al giorno"), h("dd", null, filled.length ? fInt(tot / filled.length) + " kcal" : "–", h("small", null, " (" + filled.length + " giorni su 7)"))),
     h("p", { class: "hint" }, "Colori: verde = entro ±10% dall'obiettivo · giallo = sotto · rosso = sopra. Tocca un giorno per aprirlo.")));
+  return out;
+}
+
+/* ---------- Registro ---------- */
+const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const regKcal = e => e.manAt && e.man != null ? e.man : e.kcal > 0 ? e.kcal : null;
+const fmtDay = k => { const d = keyDate(k); return dayName(weekKey(k)).slice(0, 3) + " " + d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3) + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); };
+const avg = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
+const svgNode = html => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstElementChild; };
+function openRegEdit(k) {
+  const e = db.registro.days[k]; if (!e) return;
+  const v = regKcal(e), inp = h("input", { type: "number", class: "inp", id: "re-kcal", min: "0", step: "1", inputmode: "numeric", value: v == null ? "" : String(Math.round(v)) });
+  const put = (man, at) => { const x = db.registro.days[k]; if (!x) return; if (at) { x.man = man; x.manAt = at; } saveReg(); render(); };
+  openSheet("Modifica " + fmtDay(k).toLowerCase(), h("form", { class: "sheet-sec", onsubmit: ev => {
+    ev.preventDefault();
+    const n = num(inp.value); if (n == null || n < 0) { toast("Scrivi le kcal con un numero."); return; }
+    const old = e.manAt ? e.man : null;
+    closeSheet(); if (n === v) return;
+    put(Math.round(n), new Date().toISOString());
+    toast("Kcal modificate.", { label: "Annulla", fn: () => put(old, new Date().toISOString()) });
+  } }, field("Kcal", inp), h("button", { type: "submit", class: "btn" }, "Salva")));
+  setTimeout(() => { try { inp.focus(); inp.select(); } catch (x) {} }, 60);
+}
+function regRow(k, e) {
+  const v = regKcal(e), open = ui.openReg.has(k), edited = e.manAt && e.man != null;
+  const val = (label, n) => h("div", { class: "macro" }, h("span", { class: "lbl" }, label), h("b", null, f1(n), h("small", null, " g")));
+  return h("div", { class: "regrow" },
+    h("button", { type: "button", class: "regtoggle", "aria-expanded": open ? "true" : "false", onclick: () => { if (open) ui.openReg.delete(k); else ui.openReg.add(k); render(); } },
+      h("span", { class: "dot " + status(v, e.goal) }), h("span", null, fmtDay(k)), h("span", { class: "rk" }, fInt(v), h("small", null, " kcal")), h("span", { class: "chev", "aria-hidden": "true" })),
+    h("button", { type: "button", class: "btn icon ghost", title: "Modifica le kcal", "aria-label": "Modifica le kcal di " + fmtDay(k), onclick: () => openRegEdit(k) },
+      svgNode('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M14.5 6l3.5 3.5"/></svg>')),
+    open ? h("div", { class: "regbody" },
+      h("div", { class: "macros" }, val("Carboidrati", e.carb), val("Proteine", e.prot), val("Grassi", e.fat)),
+      h("p", { class: "hint" }, (v != null && e.goal ? "Obiettivo " + fInt(e.goal) + " kcal (" + fSigned(v - e.goal) + ")." : "") + (edited ? " Kcal modificate a mano, dal piano erano " + fInt(e.kcal) + "." : ""))) : null);
+}
+function regChart(pts, from, to, goal) {
+  const main = document.getElementById("main"), W = Math.max(260, Math.min(820, main.clientWidth || 360) - 32), H = 340, L = 46, R = 6, T = 26, B = 30;
+  const n = Math.round((keyDate(to) - keyDate(from)) / 864e5) + 1, slot = (W - L - R) / n;
+  const pos = k => Math.round((keyDate(k) - keyDate(from)) / 864e5);
+  const max = Math.max.apply(null, pts.map(p => p.v).concat(goal || 0, 1)) * 1.06, step = [100, 200, 250, 500, 1000, 2000, 5000].find(s => max / s <= 7) || 10000, top = Math.ceil(max / step) * step;
+  const y = v => T + (H - T - B) * (1 - v / top), x = i => L + slot * i, f = v => v.toFixed(1);
+  let s = "";
+  for (let v = 0; v <= top; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + f(y(v)) + '" y2="' + f(y(v)) + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + f(y(v) + 4) + '" text-anchor="end">' + fInt(v) + "</text>";
+  /* una riga verticale a ogni cambio di mese */
+  let lastLabel = -99;
+  for (let i = 0, k = from; i < n; i++, k = addDays(k, 1)) {
+    if (i > 0 && k.slice(8) !== "01") continue;
+    const name = MONTHS[+k.slice(5, 7) - 1].slice(0, 3) + (n > 200 && k.slice(5, 7) === "01" ? " " + k.slice(2, 4) : "");
+    if (i > 0) s += '<line x1="' + f(x(i)) + '" x2="' + f(x(i)) + '" y1="6" y2="' + (H - B) + '" stroke="var(--muted)" stroke-width="1.2"/>';
+    const next = 32 - new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 32).getDate() - +k.slice(8) + 1;
+    if (slot * Math.min(next, n - i) >= 30 && x(i) - lastLabel >= 30) { s += '<text x="' + f(x(i) + 5) + '" y="17" font-weight="600">' + name + "</text>"; lastLabel = x(i); }
+  }
+  const every = Math.max(1, Math.ceil(30 / slot));
+  if (n <= 100) for (let i = n - 1; i >= 0; i -= every) { const k = addDays(from, i); s += '<text x="' + f(x(i) + slot / 2) + '" y="' + (H - 9) + '" text-anchor="middle">' + (n <= 7 ? dayName(weekKey(k)).slice(0, 3) : +k.slice(8)) + "</text>"; }
+  const gap = slot > 6 ? 2 : slot > 3 ? 1 : 0, bw = Math.min(40, slot - gap);
+  pts.forEach((p, j) => {
+    const x0 = x(pos(p.k)) + (slot - bw) / 2, y0 = y(p.v), hh = Math.max(0, H - B - y0), r = Math.min(4, bw / 2, hh);
+    s += '<g data-i="' + j + '"><path class="bar" d="M' + f(x0) + " " + f(H - B) + "v" + f(r - hh) + "q0 " + f(-r) + " " + f(r) + " " + f(-r) + "h" + f(bw - 2 * r) + "q" + f(r) + " 0 " + f(r) + " " + f(r) + "v" + f(hh - r) + 'z"/><rect class="hit" x="' + f(x(pos(p.k))) + '" y="' + T + '" width="' + f(slot) + '" height="' + (H - T - B) + '"/></g>';
+  });
+  if (goal) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + f(y(goal)) + '" y2="' + f(y(goal)) + '" stroke="var(--fg)" stroke-width="2" pointer-events="none"/>';
+  const svg = svgNode('<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Kcal giorno per giorno">' + s + "</svg>");
+  const idle = "Tocca una barra per vedere il giorno." + (goal ? " Riga orizzontale = obiettivo (" + fInt(goal) + ")." : ""), read = h("p", { class: "hint regread" }, idle);
+  const pick = ev => { const g = ev.target.closest("g[data-i]"); if (!g) return; svg.querySelectorAll("g.on").forEach(o => o.classList.remove("on")); g.classList.add("on"); const p = pts[+g.getAttribute("data-i")]; read.textContent = fmtDay(p.k) + ": " + fInt(p.v) + " kcal"; };
+  svg.addEventListener("click", pick); svg.addEventListener("pointerover", pick);
+  return h("div", { class: "regchart" }, read, svg);
+}
+function renderRegistro() {
+  const days = db.registro.days, keys = Object.keys(days).sort().reverse(), today = dayKey(new Date()), out = [];
+  const now = calcDay(currentPlan(), weekKey(today));
+  const months = {}; keys.forEach(k => { const v = regKcal(days[k]); if (v != null) (months[k.slice(0, 7)] = months[k.slice(0, 7)] || []).push(v); });
+  const shown = keys.slice(0, ui.regShow), rows = [];
+  shown.forEach((k, i) => {
+    const m = k.slice(0, 7);
+    if (!i || shown[i - 1].slice(0, 7) !== m) rows.push(h("div", { class: "regmonth lbl" }, h("span", null, MONTHS[+m.slice(5) - 1] + " " + m.slice(0, 4)), h("span", null, months[m] ? "media " + fInt(avg(months[m])) + " kcal" : "")));
+    rows.push(regRow(k, days[k]));
+  });
+  out.push(h("section", { class: "card" }, h("h2", null, "Registro"),
+    h("p", { class: "hint" }, "Oggi nel piano: " + fInt(now.kcal) + " kcal. Si registrano a mezzanotte."),
+    keys.length ? h("div", { class: "reglist" }, rows) : h("p", { class: "empty" }, "Nessun giorno registrato: il primo compare domani."),
+    keys.length > ui.regShow ? h("button", { type: "button", class: "btn ghost", onclick: () => { ui.regShow += 30; render(); } }, "Mostra altri giorni") : null));
+  if (!keys.length) return out;
+
+  const from0 = ui.regPeriod ? addDays(today, -ui.regPeriod) : "", pts = keys.filter(k => k >= from0 && regKcal(days[k]) != null).reverse().map(k => ({ k: k, v: regKcal(days[k]), goal: days[k].goal }));
+  const vals = pts.map(p => p.v), best = f => pts.reduce((a, p) => !a || f(p.v, a.v) ? p : a, null), hi = best((a, b) => a > b), lo = best((a, b) => a < b);
+  const cnt = st => pts.filter(p => status(p.v, p.goal) === st).length, withGoal = pts.filter(p => p.goal), diff = avg(withGoal.map(p => p.v - p.goal));
+  const line = (label, v, small) => [h("dt", null, label), h("dd", null, v, small ? h("small", null, " " + small) : null)];
+  out.push(h("section", { class: "card" }, h("h2", null, "Statistiche"),
+    h("div", { class: "seg", role: "group", "aria-label": "Periodo" }, [[7, "7 giorni"], [30, "30 giorni"], [90, "90 giorni"], [0, "Tutto"]].map(([n, l]) =>
+      h("button", { type: "button", "aria-pressed": ui.regPeriod === n ? "true" : "false", onclick: () => { ui.regPeriod = n; render(); } }, l))),
+    pts.length ? [
+      h("div", { class: "kcalline" }, h("span", { class: "big" }, fInt(avg(vals))), h("span", { class: "unit" }, "kcal in media al giorno")),
+      regChart(pts, ui.regPeriod === 7 ? from0 : pts[0].k, addDays(today, -1), db.settings.kcal),
+      h("dl", { class: "stats" },
+        line("Giorni registrati", fInt(pts.length)),
+        line("Totale", fInt(vals.reduce((a, b) => a + b, 0)) + " kcal"),
+        diff == null ? null : line("Differenza media dall'obiettivo", fSigned(diff) + " kcal"),
+        line("Giorno più alto", fInt(hi.v) + " kcal", fmtDay(hi.k).toLowerCase()),
+        line("Giorno più basso", fInt(lo.v) + " kcal", fmtDay(lo.k).toLowerCase()),
+        line("In linea con l'obiettivo (±10%)", cnt("ok") + " su " + withGoal.length),
+        line("Sotto l'obiettivo", String(cnt("under"))),
+        line("Sopra l'obiettivo", String(cnt("over"))))
+    ] : h("p", { class: "empty" }, "Nessun giorno registrato in questo periodo.")));
   return out;
 }
 
@@ -948,7 +1148,7 @@ function renderImpostazioni() {
   out.push(h("section", { class: "card" }, h("h2", null, "Backup"),
     h("p", null, "I dati sono salvati in questo browser. Telefono e computer non si sincronizzano da soli: per spostarli esporta il backup su un dispositivo e importalo sull'altro."),
     h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn", onclick: exportBackup }, "Esporta backup"), h("button", { type: "button", class: "btn ghost", onclick: () => { file.value = ""; file.click(); } }, "Importa backup"), file),
-    h("p", { class: "hint" }, "«Importa backup» sostituisce piani, pasti tipici, alimenti, note e impostazioni di questo dispositivo con quelli del file.")));
+    h("p", { class: "hint" }, "«Importa backup» sostituisce piani, pasti tipici, alimenti, note e impostazioni di questo dispositivo con quelli del file. I giorni del Registro si aggiungono a quelli già salvati.")));
   const p1 = h("input", { type: "password", class: "inp", id: "pw-new", autocomplete: "new-password" }), p2 = h("input", { type: "password", class: "inp", id: "pw-new2", autocomplete: "new-password" });
   out.push(h("section", { class: "card" }, h("h2", null, "Password"),
     h("p", null, "Per cambiare password l'app scarica un nuovo index.html con i dati di adesso, protetti dalla nuova password. Caricalo su GitHub al posto del vecchio."),
@@ -972,7 +1172,7 @@ function onBackupFile(e) {
   f.text().then(txt => {
     const d = JSON.parse(txt);
     if (!d || typeof d !== "object" || !d.foods || !(d.plans || d.plan)) throw new Error("file non valido");
-    const prev = db; db = normalize(d); if (!d.notes) db.notes = clone(prev.notes); ui.day = todayKey();
+    const prev = db; db = normalize(d); if (!d.notes) db.notes = clone(prev.notes); db.registro = mergeReg(prev.registro, db.registro); ui.day = todayKey();
     commit("Backup importato: " + Object.keys(db.plans).length + " piani, " + Object.keys(db.meals).length + " pasti tipici, " + Object.keys(db.foods).length + " alimenti.", { label: "Annulla", fn: () => { db = prev; commit(); } });
   }).catch(() => toast("File non valido: scegli un backup esportato da Contacalorie."));
 }
@@ -1084,8 +1284,8 @@ function exportPdf(mode, dk) {
 }
 
 /* ---------- rendering e navigazione ---------- */
-const ui = { tab: "piano", day: todayKey(), foodQ: "", mealQ: "", openMeals: new Set(), resetScroll: false };
-const RENDER = { piano: renderPiano, pasti: renderPasti, alimenti: renderAlimenti, note: renderNote, impostazioni: renderImpostazioni };
+const ui = { tab: "piano", day: todayKey(), foodQ: "", mealQ: "", openMeals: new Set(), openReg: new Set(), regShow: 7, regPeriod: 30, resetScroll: false };
+const RENDER = { piano: renderPiano, registro: renderRegistro, pasti: renderPasti, alimenti: renderAlimenti, note: renderNote, impostazioni: renderImpostazioni };
 function render() {
   buildIndex();
   const a = document.activeElement, f = a && a.id && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !dlg.contains(a) ? { id: a.id, s: null, e: null } : null;
@@ -1132,10 +1332,12 @@ window.addEventListener("hashchange", () => { if (takeIncomingFood()) return; co
 
 load();
 document.getElementById("sync-chip").addEventListener("click", () => setTab("impostazioni"));
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && syncOn()) scheduleSync(200); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; tickDays(); if (syncOn()) scheduleSync(200); });
+let lastW = window.innerWidth;
+window.addEventListener("resize", () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; if (ui.tab === "registro") render(); } });
 window.addEventListener("online", () => { if (syncOn()) scheduleSync(300); });
 let syncTick = 0;
-setInterval(() => { syncTick++; if (document.visibilityState === "visible" && syncOn() && (hasToken() || syncTick % 3 === 0)) syncNow(); }, 60000);
+setInterval(() => { syncTick++; tickDays(); if (document.visibilityState === "visible" && syncOn() && (hasToken() || syncTick % 3 === 0)) syncNow(); }, 60000);
 syncState = !syncOn() ? "off" : !hasToken() ? "link" : sync.dirty ? "pending" : "ok";
 if (syncOn()) scheduleSync(300);
 const incoming = /^#aggiungi=/.test(location.hash);
