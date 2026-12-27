@@ -87,6 +87,9 @@ textarea.inp { resize: vertical; min-height: 4.5em; }
 .macro b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .macro b small { font-weight: 400; color: var(--muted); font-size: .82rem; }
 .macro .meter { height: 6px; }
+.carbsplit { grid-column: 2 / span 2; display: grid; gap: 2px; margin-top: -4px; padding-left: 9px; border-left: 3px solid var(--line-2); color: var(--fg-2); }
+.carbsplit b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.nosug { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .meal { gap: 8px; }
 .mealhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .mealkcal { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -342,6 +345,7 @@ function normalize(d) {
   Object.keys(d.foods || {}).forEach(id => {
     const f = d.foods[id]; if (!f || !String(f.name || "").trim()) return;
     out.foods[id] = { name: String(f.name).trim(), kcal: num(f.kcal) || 0, prot: num(f.prot) || 0, carb: num(f.carb) || 0, fat: num(f.fat) || 0 };
+    const sug = num(f.sug); if (sug != null && sug >= 0) out.foods[id].sug = Math.min(sug, out.foods[id].carb);
     if (f.note) out.foods[id].note = String(f.note);
   });
   Object.keys(d.meals || {}).forEach(id => { const m = d.meals[id]; if (m) out.meals[id] = { name: String(m.name || "Pasto").trim() || "Pasto", rows: cleanRows(m.rows) }; });
@@ -474,14 +478,40 @@ function uniqueName(name, taken, selfName) {
   return name + " " + Date.now();
 }
 
+/* ---------- zuccheri ----------
+   f.sug = zuccheri per 100 g scritti dall'etichetta. Se mancano si usa il valore medio dell'alimento (true = tutti i carboidrati sono zuccheri).
+   Vale la prima regola che corrisponde al nome; se nessuna corrisponde il valore resta mancante. */
+const SUGARS = [
+  [/^pan bauletto.*integrale/, 4.3], [/^pan bauletto/, 7.3], [/^(fiordifrutta|marmellata|confettura)/, 36], [/^crema.*(zero|senza zuccheri)|^valsoia.*(zero|senza zuccheri)/, 2.6],
+  [/^mirtillo mix/, true], [/^wasa/, 2], [/^barretta 1\.0/, 32.3], [/^frollini cereali e farina integrale/, 20], [/^(biscott|frollin)/, 22], [/^(panettone|pandoro|colomba)/, 26],
+  [/^gelato/, 23], [/^pizza bianca/, 1.5], [/^pizza/, 3], [/^piadin/, 2], [/^philadelphia/, true], [/^passata/, 4.5], [/^sugo/, 6], [/^ragu/, 3.5], [/^pesto/, 2.5], [/^tordelli/, 2],
+  [/^te con .*zucchero/, true], [/^proteine whey/, 5], [/^peptidi/, 0], [/^gallette/, 0.7], [/^cioccolato fondente 100/, 1], [/^cioccolato fondente/, 29],
+  [/^pasta .*\(crud|^pasta (di semola|integrale)/, 3.5], [/^riso\b/, 0.3], [/^pane integrale/, 3], [/^pane\b/, 2], [/^fette biscottate/, 6], [/^(fiocchi d.)?avena/, 1], [/^farina/, 1.5], [/^patate/, 0.8],
+  [/^ceci/, 1.5], [/^(lenticchie|fagioli)\b/, 1], [/^noci\b/, 3], [/^mandorle/, 4], [/^burro d.arachidi/, 6], [/^banan/, 12.8],
+  [/^(yogurt greco|yogurt bianco|skyr|latte (intero|parz|scremato)|mozzarella|ricotta|burro\b|uovo|uova|album)/, true], [/^(zucchero|miele|uva|uvetta|succo|spremuta|coca|vino|birra)\b/, true],
+  [/^(mel[ae]|per[ae]|aranc[ei]a?|mandarin[oi]|clementin[ae]|kiwi|fragol[ae]|frutti di bosco|mirtilli|lamponi|pesc(a|he)|albicocc(a|he)|ananas|melone|anguria|cachi|datteri|limone)\b/, true],
+  [/^(insalata|lattuga|rucola|pomodor|zucchin|broccol|carot|verdur|spinac|melanzan|peperon|finocch|cavol|cetriol|radicchio|fagiolin)/, true],
+  [/^(petto di pollo|pollo|tacchino|manzo|maiale|filetto|svizzer|bresaola|prosciutto|salmone|tonno|merluzzo|misto scoglio|vongole|gamber)/, 0]
+];
+const plainName = s => norm(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/* { v: zuccheri per 100 g o null, est: true se è il valore medio } */
+function sugarOf(f) {
+  if (f.sug != null) return { v: Math.min(f.sug, f.carb), est: false };
+  if (!(f.carb > 0)) return { v: 0, est: false };
+  const n = plainName(f.name), r = SUGARS.find(x => x[0].test(n));
+  return r ? { v: r[1] === true ? f.carb : Math.min(r[1], f.carb), est: true } : { v: null, est: false };
+}
+
 /* ---------- calcoli ---------- */
 function calcRows(rows, idx) {
-  const out = { kcal: 0, prot: 0, carb: 0, fat: 0, items: [] };
+  const out = { kcal: 0, prot: 0, carb: 0, fat: 0, sug: 0, noSug: [], items: [] };
   (rows || []).forEach(r => {
     const f = (idx || IDX).get(norm(r.food)), g = num(r.grams);
     if (!f || g == null) { out.items.push({ kcal: null, missing: !f }); return; }
     const it = { kcal: f.kcal * g / 100, prot: f.prot * g / 100, carb: f.carb * g / 100, fat: f.fat * g / 100, missing: false };
     out.kcal += it.kcal; out.prot += it.prot; out.carb += it.carb; out.fat += it.fat; out.items.push(it);
+    const sg = sugarOf(f).v;
+    if (sg != null) out.sug += sg * g / 100; else if (g > 0 && !out.noSug.some(x => x.id === f.id)) out.noSug.push(f);
   });
   return out;
 }
@@ -642,10 +672,10 @@ function openAddToPlan(mealId) {
   } }, h("p", { class: "hint" }, "Piano: «" + plan.name + "». Gli alimenti si aggiungono in fondo al pasto scelto."), h("div", { class: "grid2" }, field("Giorno", daySel), field("Pasto", mealSel)), h("button", { type: "submit", class: "btn" }, "Aggiungi")));
 }
 function openFoodEdit(id, pre) {
-  const f = id ? db.foods[id] : null;
-  const val = key => pre && pre[key] != null && pre[key] !== "" ? String(pre[key]) : f && f[key] != null ? String(f[key]) : "";
+  const f = id ? db.foods[id] : null, sug0 = f ? sugarOf(f) : { v: null, est: false };
+  const val = key => key === "sug" ? (pre && pre.sug != null ? String(pre.sug) : sug0.v == null ? "" : String(sug0.v)) : pre && pre[key] != null && pre[key] !== "" ? String(pre[key]) : f && f[key] != null ? String(f[key]) : "";
   const inp = (key, label, type) => h("input", { type: type || "number", class: "inp", id: "fe-" + key, min: "0", step: "any", inputmode: type ? null : "decimal", value: val(key), "aria-label": label });
-  const name = inp("name", "Nome", "text"), kcal = inp("kcal", "Kcal"), prot = inp("prot", "Proteine"), carb = inp("carb", "Carboidrati"), fat = inp("fat", "Grassi"), note = inp("note", "Nota", "text");
+  const name = inp("name", "Nome", "text"), kcal = inp("kcal", "Kcal"), prot = inp("prot", "Proteine"), carb = inp("carb", "Carboidrati"), sug = inp("sug", "di cui zuccheri"), fat = inp("fat", "Grassi"), note = inp("note", "Nota", "text");
   const used = f ? usage(f.name) : 0;
   openSheet(pre ? (f ? "Aggiorna «" + f.name + "» con la foto" : "Nuovo alimento dalla foto") : f ? "Modifica alimento" : "Nuovo alimento", [
     pre ? h("p", { class: "hint" }, "Valori letti dalla foto dell'etichetta: controllali e premi «" + (f ? "Salva" : "Aggiungi") + "».") : null,
@@ -657,12 +687,18 @@ function openFoodEdit(id, pre) {
       const dup = Object.keys(db.foods).some(x => x !== id && norm(db.foods[x].name) === norm(n));
       if (dup) { toast("Esiste già un alimento con questo nome."); return; }
       const doc = { name: n, kcal: k, prot: num(prot.value) || 0, carb: num(carb.value) || 0, fat: num(fat.value) || 0 };
+      const sg = num(sug.value), stillAvg = sug0.est && !(pre && pre.sug != null) && sg === sug0.v;
+      if (sg != null && !stillAvg) {
+        if (sg < 0 || sg > doc.carb) { toast("Gli zuccheri non possono superare i carboidrati."); return; }
+        doc.sug = sg;
+      }
       if (note.value.trim()) doc.note = note.value.trim();
       if (f && norm(f.name) !== norm(n)) renameRefs(f.name, n);
       db.foods[id || "f" + uid("")] = doc; closeSheet(); commit(f ? "Alimento aggiornato." : "Alimento aggiunto.");
     } },
       field("Nome", name), h("p", { class: "hint" }, "Valori per 100 g (per le bevande, per 100 ml)."),
-      h("div", { class: "grid2" }, field("Kcal", kcal), field("Proteine (g)", prot), field("Carboidrati (g)", carb), field("Grassi (g)", fat)),
+      h("div", { class: "grid2" }, field("Kcal", kcal), field("Proteine (g)", prot), field("Carboidrati (g)", carb), field("di cui zuccheri (g)", sug), field("Grassi (g)", fat)),
+      sug0.est ? h("p", { class: "hint" }, "Zuccheri: valore medio. Se hai l'etichetta, scrivi quello giusto.") : null,
       field("Nota (facoltativa)", note),
       h("button", { type: "submit", class: "btn" }, f ? "Salva" : "Aggiungi")),
     f ? h("div", { class: "sheet-sec" },
@@ -681,7 +717,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "26/12/2026 09:30";
+const APP_VERSION = "27/12/2026 09:45";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -773,6 +809,8 @@ async function takeInbox() {
       const doc = { name: name, kcal: kcal, prot: num(it.prot) || 0, carb: num(it.carb) || 0, fat: num(it.fat) || 0 };
       if (it.note) doc.note = String(it.note);
       const id = Object.keys(db.foods).find(x => norm(db.foods[x].name) === norm(name));
+      const sg = num(it.sug) != null ? num(it.sug) : id ? num(db.foods[id].sug) : null;
+      if (sg != null && sg >= 0) doc.sug = Math.min(sg, doc.carb);
       db.foods[id || "f" + uid("")] = doc; names.push(name);
     });
     if (names.length) {
@@ -892,13 +930,16 @@ function renderPiano() {
     meter(s.kcal ? c.kcal / s.kcal : 0),
     h("div", { class: "macros" }, macro("Proteine", c.prot, s.prot), macro("Carboidrati", c.carb, s.carb), macro("Grassi", c.fat, s.fat))));
 
+  const carbSplit = mc => mc.noSug.length
+    ? h("div", { class: "nosug" }, h("span", { class: "hint" }, "Per dividere i carboidrati mancano gli zuccheri di:"), mc.noSug.map(f => h("button", { type: "button", class: "btn ghost sm", onclick: () => openFoodEdit(f.id) }, f.name)))
+    : h("div", { class: "carbsplit" }, h("span", null, "complessi ", h("b", null, fInt(Math.round(mc.carb) - Math.round(mc.sug)) + " g")), h("span", null, "zuccheri (veloci) ", h("b", null, fInt(mc.sug) + " g")));
   const mealMacro = (label, v) => h("div", { class: "macro" }, h("span", { class: "lbl" }, label), h("b", null, fInt(v), h("small", null, " g")));
   MEALS.forEach(([mk, ml]) => {
     const t = { kind: "plan", plan: plan.id, day: dk, meal: mk }, rows = plan.days[dk][mk], mc = c.meals[mk];
     const label = ml.toLowerCase() + " di " + dayName(dk).toLowerCase();
     out.push(h("section", { class: "card meal" },
       h("div", { class: "mealhead" }, h("h3", null, ml), h("span", { class: "mealkcal" }, fInt(mc.kcal) + " kcal")),
-      rows.length ? h("div", { class: "macros" }, mealMacro("Proteine", mc.prot), mealMacro("Carboidrati", mc.carb), mealMacro("Grassi", mc.fat)) : null,
+      rows.length ? h("div", { class: "macros" }, mealMacro("Proteine", mc.prot), mealMacro("Carboidrati", mc.carb), mealMacro("Grassi", mc.fat), carbSplit(mc)) : null,
       rowsList(t, rows, mc),
       h("div", { class: "actions" },
         h("button", { type: "button", class: "btn sm", onclick: () => openAddFood(t, label) }, "+ Alimento"),
@@ -1067,16 +1108,17 @@ function renderPasti() {
 }
 
 /* ---------- Alimenti ---------- */
+function sugTxt(f) { const s = sugarOf(f); return s.v == null ? " (zuccheri: mancano)" : f.carb > 0 ? " (zuccheri " + (s.est ? "≈ " : "") + f1(s.v) + ")" : ""; }
 function renderAlimenti() {
   const all = sortedFoods(), term = norm(ui.foodQ), list = all.filter(f => !term || norm(f.name).includes(term));
   return [
     h("section", { class: "card" },
       h("div", { class: "row between wrap" }, h("h2", null, "Alimenti"), h("button", { type: "button", class: "btn", onclick: () => openFoodEdit(null) }, "+ Nuovo alimento")),
       h("input", { type: "search", class: "inp", id: "food-q", placeholder: "Cerca tra " + all.length + " alimenti…", value: ui.foodQ, "aria-label": "Cerca alimento", oninput: e => { ui.foodQ = e.target.value; render(); } }),
-      h("p", { class: "hint" }, "Valori per 100 g (per le bevande, per 100 ml). Tocca un alimento per modificarlo o eliminarlo.")),
+      h("p", { class: "hint" }, "Valori per 100 g (per le bevande, per 100 ml). Tocca un alimento per modificarlo o eliminarlo. Zuccheri con ≈ = valore medio, non dell'etichetta.")),
     h("section", { class: "card" }, list.length
       ? h("div", { class: "foodlist" }, list.map(f => h("button", { type: "button", class: "fitem", onclick: () => openFoodEdit(f.id) },
-          h("span", null, f.name), h("small", null, "P " + f1(f.prot) + " · C " + f1(f.carb) + " · G " + f1(f.fat) + (f.note ? " · " + f.note : "")), h("span", { class: "kc" }, fInt(f.kcal), h("small", null, " kcal")))))
+          h("span", null, f.name), h("small", null, "P " + f1(f.prot) + " · C " + f1(f.carb) + sugTxt(f) + " · G " + f1(f.fat) + (f.note ? " · " + f.note : "")), h("span", { class: "kc" }, fInt(f.kcal), h("small", null, " kcal")))))
       : h("p", { class: "empty" }, all.length ? "Nessun alimento con questo nome." : "Nessun alimento: aggiungine uno con «+ Nuovo alimento»."))
   ];
 }
@@ -1325,7 +1367,7 @@ function takeIncomingFood() {
   } catch (e) { food = null; }
   ui.tab = "alimenti"; ui.resetScroll = true; render();
   if (!food || typeof food !== "object") { toast("Il link dell'alimento non è valido."); return true; }
-  const pre = { name: String(food.name || "").trim(), kcal: num(food.kcal), prot: num(food.prot), carb: num(food.carb), fat: num(food.fat), note: String(food.note || "").trim() };
+  const pre = { name: String(food.name || "").trim(), kcal: num(food.kcal), prot: num(food.prot), carb: num(food.carb), sug: num(food.sug), fat: num(food.fat), note: String(food.note || "").trim() };
   const existing = Object.keys(db.foods).find(id => norm(db.foods[id].name) === norm(pre.name));
   openFoodEdit(existing || null, pre);
   return true;
