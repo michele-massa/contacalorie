@@ -87,9 +87,8 @@ textarea.inp { resize: vertical; min-height: 4.5em; }
 .macro b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .macro b small { font-weight: 400; color: var(--muted); font-size: .82rem; }
 .macro .meter { height: 6px; }
-.carbsplit { grid-column: 2 / span 2; display: grid; gap: 2px; margin-top: -4px; padding-left: 9px; border-left: 3px solid var(--line-2); color: var(--fg-2); }
-.carbsplit b { color: var(--fg); font-variant-numeric: tabular-nums; }
-.nosug { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.macros.meal4 { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; }
+.sugq { font: inherit; font-weight: 700; font-size: 1.05rem; border: 0; background: none; color: var(--link); padding: 0; text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .meal { gap: 8px; }
 .mealhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .mealkcal { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -717,7 +716,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "27/12/2026 09:45";
+const APP_VERSION = "27/12/2026 17:35";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -930,16 +929,17 @@ function renderPiano() {
     meter(s.kcal ? c.kcal / s.kcal : 0),
     h("div", { class: "macros" }, macro("Proteine", c.prot, s.prot), macro("Carboidrati", c.carb, s.carb), macro("Grassi", c.fat, s.fat))));
 
-  const carbSplit = mc => mc.noSug.length
-    ? h("div", { class: "nosug" }, h("span", { class: "hint" }, "Per dividere i carboidrati mancano gli zuccheri di:"), mc.noSug.map(f => h("button", { type: "button", class: "btn ghost sm", onclick: () => openFoodEdit(f.id) }, f.name)))
-    : h("div", { class: "carbsplit" }, h("span", null, "complessi ", h("b", null, fInt(Math.round(mc.carb) - Math.round(mc.sug)) + " g")), h("span", null, "zuccheri (veloci) ", h("b", null, fInt(mc.sug) + " g")));
   const mealMacro = (label, v) => h("div", { class: "macro" }, h("span", { class: "lbl" }, label), h("b", null, fInt(v), h("small", null, " g")));
+  /* zuccheri: «?» se di qualche alimento del pasto mancano; toccandolo si apre il primo da completare */
+  const sugarCell = mc => mc.noSug.length
+    ? h("div", { class: "macro" }, h("span", { class: "lbl" }, "Zuccheri"), h("button", { type: "button", class: "sugq", "aria-label": "Zuccheri mancanti: " + mc.noSug.map(f => f.name).join(", "), onclick: () => openFoodEdit(mc.noSug[0].id) }, "?"))
+    : mealMacro("Zuccheri", mc.sug);
   MEALS.forEach(([mk, ml]) => {
     const t = { kind: "plan", plan: plan.id, day: dk, meal: mk }, rows = plan.days[dk][mk], mc = c.meals[mk];
     const label = ml.toLowerCase() + " di " + dayName(dk).toLowerCase();
     out.push(h("section", { class: "card meal" },
       h("div", { class: "mealhead" }, h("h3", null, ml), h("span", { class: "mealkcal" }, fInt(mc.kcal) + " kcal")),
-      rows.length ? h("div", { class: "macros" }, mealMacro("Proteine", mc.prot), mealMacro("Carboidrati", mc.carb), mealMacro("Grassi", mc.fat), carbSplit(mc)) : null,
+      rows.length ? h("div", { class: "macros meal4" }, mealMacro("Proteine", mc.prot), mealMacro("Carbo", mc.carb), sugarCell(mc), mealMacro("Grassi", mc.fat)) : null,
       rowsList(t, rows, mc),
       h("div", { class: "actions" },
         h("button", { type: "button", class: "btn sm", onclick: () => openAddFood(t, label) }, "+ Alimento"),
