@@ -716,7 +716,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "27/12/2026 17:35";
+const APP_VERSION = "27/12/2026 17:40";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -932,8 +932,8 @@ function renderPiano() {
   const mealMacro = (label, v) => h("div", { class: "macro" }, h("span", { class: "lbl" }, label), h("b", null, fInt(v), h("small", null, " g")));
   /* zuccheri: «?» se di qualche alimento del pasto mancano; toccandolo si apre il primo da completare */
   const sugarCell = mc => mc.noSug.length
-    ? h("div", { class: "macro" }, h("span", { class: "lbl" }, "Zuccheri"), h("button", { type: "button", class: "sugq", "aria-label": "Zuccheri mancanti: " + mc.noSug.map(f => f.name).join(", "), onclick: () => openFoodEdit(mc.noSug[0].id) }, "?"))
-    : mealMacro("Zuccheri", mc.sug);
+    ? h("div", { class: "macro" }, h("span", { class: "lbl" }, "di cui zucch."), h("button", { type: "button", class: "sugq", "aria-label": "Zuccheri mancanti: " + mc.noSug.map(f => f.name).join(", "), onclick: () => openFoodEdit(mc.noSug[0].id) }, "?"))
+    : mealMacro("di cui zucch.", mc.sug);
   MEALS.forEach(([mk, ml]) => {
     const t = { kind: "plan", plan: plan.id, day: dk, meal: mk }, rows = plan.days[dk][mk], mc = c.meals[mk];
     const label = ml.toLowerCase() + " di " + dayName(dk).toLowerCase();
