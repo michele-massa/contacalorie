@@ -892,11 +892,13 @@ function renderPiano() {
     meter(s.kcal ? c.kcal / s.kcal : 0),
     h("div", { class: "macros" }, macro("Proteine", c.prot, s.prot), macro("Carboidrati", c.carb, s.carb), macro("Grassi", c.fat, s.fat))));
 
+  const mealMacro = (label, v) => h("div", { class: "macro" }, h("span", { class: "lbl" }, label), h("b", null, fInt(v), h("small", null, " g")));
   MEALS.forEach(([mk, ml]) => {
     const t = { kind: "plan", plan: plan.id, day: dk, meal: mk }, rows = plan.days[dk][mk], mc = c.meals[mk];
     const label = ml.toLowerCase() + " di " + dayName(dk).toLowerCase();
     out.push(h("section", { class: "card meal" },
       h("div", { class: "mealhead" }, h("h3", null, ml), h("span", { class: "mealkcal" }, fInt(mc.kcal) + " kcal")),
+      rows.length ? h("div", { class: "macros" }, mealMacro("Proteine", mc.prot), mealMacro("Carboidrati", mc.carb), mealMacro("Grassi", mc.fat)) : null,
       rowsList(t, rows, mc),
       h("div", { class: "actions" },
         h("button", { type: "button", class: "btn sm", onclick: () => openAddFood(t, label) }, "+ Alimento"),
