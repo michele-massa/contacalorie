@@ -136,6 +136,22 @@ textarea.inp { resize: vertical; min-height: 4.5em; }
 .fitem small { color: var(--muted); font-size: .84rem; grid-column: 1; }
 .fitem .kc { grid-row: 1 / span 2; grid-column: 2; }
 
+/* confronto tra due alimenti */
+.cmpslots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cmpslot { font: inherit; font-weight: 600; line-height: 1.3; color: var(--fg); background: var(--surface); border: 1px solid var(--line-2); border-radius: 11px; padding: 10px 12px; min-height: 60px; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+.cmpslot.vuoto { color: var(--muted); border-style: dashed; }
+.cmpslot[aria-pressed="true"] { border-color: var(--accent); border-style: solid; background: var(--accent-soft); box-shadow: inset 0 -3px 0 var(--accent); }
+.cmpslot:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.cmprow { display: grid; grid-template-columns: 1fr auto 1fr; gap: 7px 10px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.cmprow + .hint { padding-top: 12px; }
+.cmprow b { font-size: 1.3rem; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmprow b small { font-size: .82rem; font-weight: 400; color: var(--muted); }
+.cmprow b:last-of-type { text-align: right; }
+.cmprow > span { text-align: center; color: var(--fg-2); font-weight: 600; font-size: .95rem; }
+.cmpbars { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.cmpbars .meter { height: 8px; }
+.cmpbars .meter:first-child i { margin-left: auto; }
+
 /* registro */
 .reglist { display: grid; }
 .regmonth { display: flex; justify-content: space-between; gap: 10px; padding: 14px 0 6px; border-bottom: 1px solid var(--line); }
@@ -1109,11 +1125,51 @@ function renderPasti() {
 
 /* ---------- Alimenti ---------- */
 function sugTxt(f) { const s = sugarOf(f); return s.v == null ? " (zuccheri: mancano)" : f.carb > 0 ? " (zuccheri " + (s.est ? "≈ " : "") + f1(s.v) + ")" : ""; }
+/* confronto tra due alimenti, valori per 100 g */
+function openCompare() {
+  const ids = [null, null]; let slot = 0;
+  const slots = h("div", { class: "cmpslots" }), out = h("div");
+  const q = h("input", { type: "search", class: "inp", id: "cmp-q", placeholder: "Cerca alimento…", autocomplete: "off", "aria-label": "Cerca alimento", oninput: draw });
+  const list = h("div", { class: "picklist" });
+  const focusQ = () => { try { q.focus(); } catch (e) {} };
+  function pick(id) {
+    ids[slot] = id; q.value = "";
+    slot = ids.indexOf(null); draw();
+    if (slot >= 0) { list.scrollTop = 0; focusQ(); }
+  }
+  function row(label, a, b, fmt, unit) {
+    const max = Math.max(a.v || 0, b.v || 0);
+    const cell = x => h("b", null, x.v == null ? h("small", null, "manca") : [(x.est ? "≈ " : "") + fmt(x.v), h("small", null, " " + unit)]);
+    const bar = x => h("div", { class: "meter" }, h("i", { style: "width:" + (max > 0 ? (x.v || 0) / max * 100 : 0).toFixed(1) + "%" }));
+    return h("div", { class: "cmprow" }, cell(a), h("span", null, label), cell(b), h("div", { class: "cmpbars", "aria-hidden": "true" }, bar(a), bar(b)));
+  }
+  function draw() {
+    ids.forEach((id, i) => { if (id && !db.foods[id]) { ids[i] = null; slot = i; } });
+    slots.replaceChildren(...ids.map((id, i) => h("button", { type: "button", class: "cmpslot" + (id ? "" : " vuoto"), "aria-pressed": slot === i ? "true" : "false",
+      onclick: () => { slot = slot === i && ids.indexOf(null) < 0 ? -1 : i; q.value = ""; draw(); if (slot >= 0) focusQ(); } }, id ? db.foods[id].name : i ? "Secondo alimento" : "Primo alimento")));
+    const choosing = slot >= 0;
+    q.hidden = list.hidden = !choosing; out.hidden = choosing;
+    if (choosing) {
+      const term = norm(q.value), foods = sortedFoods().filter(f => f.id !== ids[1 - slot] && (!term || norm(f.name).includes(term)));
+      list.replaceChildren(...(foods.length ? foods.map(f => h("button", { type: "button", class: "pick" + (f.id === ids[slot] ? " on" : ""), onclick: () => pick(f.id) },
+        h("span", null, f.name), h("small", null, fInt(f.kcal) + " kcal/100 g"))) : [h("p", { class: "hint" }, "Nessun alimento trovato.")]));
+      return;
+    }
+    const a = db.foods[ids[0]], b = db.foods[ids[1]], sa = sugarOf(a), sb = sugarOf(b), r = (label, key) => row(label, { v: a[key] }, { v: b[key] }, f1, "g");
+    out.replaceChildren(
+      row("Calorie", { v: a.kcal }, { v: b.kcal }, fInt, "kcal"), r("Proteine", "prot"), r("Carboidrati", "carb"), row("di cui zuccheri", sa, sb, f1, "g"), r("Grassi", "fat"),
+      h("p", { class: "hint" }, "Valori per 100 g (bevande: 100 ml)." + (sa.est || sb.est ? " ≈ = valore medio, non dell'etichetta." : "") + " Tocca un nome per cambiarlo."));
+  }
+  draw(); openSheet("Confronta due alimenti", [slots, q, list, out]);
+  setTimeout(focusQ, 60);
+}
 function renderAlimenti() {
   const all = sortedFoods(), term = norm(ui.foodQ), list = all.filter(f => !term || norm(f.name).includes(term));
   return [
     h("section", { class: "card" },
-      h("div", { class: "row between wrap" }, h("h2", null, "Alimenti"), h("button", { type: "button", class: "btn", onclick: () => openFoodEdit(null) }, "+ Nuovo alimento")),
+      h("div", { class: "row between wrap" }, h("h2", null, "Alimenti"), h("div", { class: "row wrap" },
+        all.length > 1 ? h("button", { type: "button", class: "btn ghost", onclick: openCompare }, "Confronta") : null,
+        h("button", { type: "button", class: "btn", onclick: () => openFoodEdit(null) }, "+ Nuovo alimento"))),
       h("input", { type: "search", class: "inp", id: "food-q", placeholder: "Cerca tra " + all.length + " alimenti…", value: ui.foodQ, "aria-label": "Cerca alimento", oninput: e => { ui.foodQ = e.target.value; render(); } }),
       h("p", { class: "hint" }, "Valori per 100 g (per le bevande, per 100 ml). Tocca un alimento per modificarlo o eliminarlo. Zuccheri con ≈ = valore medio, non dell'etichetta.")),
     h("section", { class: "card" }, list.length
