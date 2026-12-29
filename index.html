@@ -732,7 +732,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "29/12/2026 13:50";
+const APP_VERSION = "29/12/2026 14:05";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -925,8 +925,20 @@ async function recoverLost(typed, btn) {
     if (!r.ok) throw codeErr("offline");
     file = JSON.parse(atob(String((await r.json()).content || "").replace(/\s/g, "")));
   } catch (e) { back("Nessuna connessione: riprova tra poco."); return; }
-  const s = typed.trim(), low = s.toLowerCase(), cap = x => x.charAt(0).toUpperCase() + x.slice(1);
-  const tries = [...new Set([typed, s, cap(s), s.charAt(0).toLowerCase() + s.slice(1), low, cap(low), s.toUpperCase(), s + " ", " " + s, s.replace(/\s+/g, ""), s.replace(/[\s–—]+/g, "-"), s + s])];
+  const tries = (() => {
+    const s = typed.trim(), out = new Set(), add = x => { if (x) out.add(x); };
+    const parts = s.split(/[\s\-–—_]+/).filter(Boolean);
+    const caseFns = [w => w, w => w.toLowerCase(), w => w.toUpperCase(),
+      w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(), w => w.charAt(0).toLowerCase() + w.slice(1)];
+    for (const sep of ["-", "_", " ", ""]) {
+      for (const cf of caseFns) add(parts.map(cf).join(sep));
+      add(parts.map((w, i) => i === 0 ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase()).join(sep));
+    }
+    [typed, s, s.toLowerCase(), s.toUpperCase(), s.charAt(0).toUpperCase() + s.slice(1), s.charAt(0).toLowerCase() + s.slice(1),
+     s + " ", " " + s, s.replace(/\s+/g, ""), s.replace(/[\s–—]+/g, "-"), s.replace(/[–—]/g, "-"),
+     s.replace(/[.!?,;:]+$/, ""), s + s].forEach(add);
+    return [...out];
+  })();
   for (const pw of tries) {
     let obj;
     try {
