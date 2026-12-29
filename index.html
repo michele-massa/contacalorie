@@ -223,6 +223,8 @@ ol.steps a { color: var(--link); font-weight: 600; }
 .gate-remember { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--fg-2); font-size: .92rem; cursor: pointer; }
 .gate-card .btn { padding: 11px 14px; font-size: 1rem; }
 .note.warn { color: var(--warn-fg); }
+.keydlg { border: 0; padding: 0; background: transparent; color: inherit; width: min(360px, calc(100vw - 32px)); margin: auto; }
+.keydlg::backdrop { background: rgba(0, 0, 0, .6); }
 
 @media (max-width: 700px) {
   .app { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
@@ -278,6 +280,17 @@ ol.steps a { color: var(--link); font-weight: 600; }
     <button type="button" data-tab="impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h4M13 17h7"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="10.5" cy="17" r="2.5"/></svg><span>Impostazioni</span></button>
   </nav>
   <dialog class="sheet" id="sheet"></dialog>
+  <dialog class="keydlg" id="key-dlg" aria-labelledby="key-title">
+    <form class="gate-card" id="key-form">
+      <h2 id="key-title">Password cambiata</h2>
+      <p class="hint">L'hai cambiata su un altro dispositivo. Scrivi quella nuova per continuare.</p>
+      <input type="text" name="username" value="Contacalorie" autocomplete="username" hidden>
+      <input type="password" id="key-pw" class="inp" autocomplete="current-password" placeholder="Password nuova" aria-label="Password nuova" required>
+      <button type="submit" class="btn" id="key-btn">Continua</button>
+      <p class="note warn" id="key-err" role="alert" hidden></p>
+      <p class="hint">Se non la ricordi, cambiala di nuovo dal dispositivo dove l'hai messa.</p>
+    </form>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 <script>
@@ -732,7 +745,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "29/12/2026 14:08";
+const APP_VERSION = "29/12/2026 14:28";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -748,7 +761,7 @@ function saveSync() { try { localStorage.setItem(SYNC_LS, JSON.stringify(sync));
 const SYNC_TXT = {
   off: "Apri l'app con la password per sincronizzare.", link: "Da collegare a GitHub: serve il token, una volta sola.",
   ok: "Sincronizzato.", busy: "Sincronizzo…", pending: "Modifiche in attesa di essere salvate online.",
-  offline: "Nessuna connessione: salvo online appena torna la rete.", key: "La password è cambiata su un altro dispositivo: scrivila qui sotto.",
+  offline: "Nessuna connessione: salvo online appena torna la rete.", key: "La password è cambiata su un altro dispositivo: scrivi quella nuova.",
   token: "GitHub rifiuta il token (scaduto o senza permesso di scrittura): incollane uno nuovo qui sotto."
 };
 const CHIP_TXT = { off: "Non sincronizzato", link: "Da collegare", ok: "Sincronizzato", busy: "Sincronizzo…", pending: "Da salvare online", offline: "Offline", key: "Errore sincronizzazione", token: "Errore sincronizzazione" };
@@ -761,7 +774,11 @@ function drawChip() {
   const line = document.getElementById("sync-status");
   if (line) line.textContent = (SYNC_TXT[syncState] || "") + (sync.lastOk && syncState === "ok" ? " Ultimo controllo: " + fmtWhen(sync.lastOk) + "." : "") + (sync.remoteUpdated ? " Ultima modifica salvata online: " + fmtWhen(sync.remoteUpdated) + "." : "");
 }
-function setSyncState(s) { const was = syncState; syncState = s; drawChip(); if (was !== s && ui.tab === "impostazioni" && (was === "link" || s === "link" || s === "token" || was === "token" || s === "key" || was === "key")) render(); }
+function drawKeyDlg() {
+  const d = document.getElementById("key-dlg");
+  if (syncState === "key" && !d.open) d.showModal(); else if (syncState !== "key" && d.open) d.close();
+}
+function setSyncState(s) { const was = syncState; syncState = s; drawChip(); drawKeyDlg(); if (was !== s && ui.tab === "impostazioni" && (was === "link" || s === "link" || s === "token" || was === "token" || s === "key" || was === "key")) render(); }
 function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
 const codeErr = code => Object.assign(new Error(code), { code: code });
 function gh(method, path, body, token) {
@@ -840,7 +857,8 @@ async function takeInbox() {
 async function syncNow() {
   if (!syncOn()) { setSyncState("off"); return; }
   if (syncBusy) { syncAgain = true; return; }
-  syncBusy = true; if (hasToken() && syncState !== "key") setSyncState("busy"); /* in stato «key» non ridisegno: potrei cancellare la password mentre la scrivi */
+  syncBusy = true; if (hasToken() && syncState !== "key") setSyncState("busy"); /* in stato «key» la finestra resta aperta mentre scrivi */
+  if (lsGet(KEY_LS)) sync.key = lsGet(KEY_LS); /* password cambiata in un'altra scheda di questo dispositivo */
   try {
     for (let round = 0; round < 3; round++) {
       const remote = await fetchRemote();
@@ -897,33 +915,36 @@ async function linkGithub(token, btn) {
   render(); toast(syncState === "ok" ? "Fatto: i dati si salvano online e gli altri dispositivi si collegano da soli." : "Collegato: salvo online appena c'è connessione.");
 }
 /* password cambiata altrove: la provo sui dati online e, se li apre, la tengo */
-async function enterNewPassword(pw, btn) {
-  if (!pw) { toast("Scrivi la password nuova."); return; }
-  const label = btn.textContent, old = sync.key; btn.disabled = true; btn.textContent = "Controllo…";
-  const back = msg => { btn.disabled = false; btn.textContent = label; toast(msg); };
-  if (syncBusy) { back("Riprova tra un secondo."); return; }
+async function enterNewPassword(pw) {
+  const btn = document.getElementById("key-btn"), err = document.getElementById("key-err"), old = sync.key;
+  btn.disabled = true; btn.textContent = "Controllo…"; err.hidden = true;
+  const back = msg => { btn.disabled = false; btn.textContent = "Continua"; err.textContent = msg || ""; err.hidden = !msg; };
+  if (!(await syncFree())) { back("Riprova tra un secondo."); return; }
+  if (syncState !== "key") { back(); return; }
   syncBusy = true;
   try {
-    const k = await deriveSyncKey(pw), remote = await fetchRemote();
-    sync.key = k;
-    if (remote) await decryptPayload(remote.file);
-    try { localStorage.setItem(KEY_LS, k); } catch (e) {}
+    const remote = await fetchRemote();
+    let good = null;
+    for (const x of new Set([pw, pw.trim()])) {
+      sync.key = await deriveSyncKey(x);
+      try { if (remote) await decryptPayload(remote.file); good = sync.key; break; } catch (e) {}
+    }
+    if (!good) throw codeErr(remote.sha === sync.lastSha ? "late" : "key");
+    try { localStorage.setItem(KEY_LS, good); } catch (e) {}
     saveSync();
-  } catch (e) { sync.key = old; syncBusy = false; back(e && e.code === "key" ? "Password errata." : "Nessuna connessione: riprova quando sei online."); return; }
-  syncBusy = false;
+  } catch (e) {
+    sync.key = old; syncBusy = false;
+    back(e && e.code === "key" ? "Password errata." : e && e.code === "late" ? "GitHub non è ancora aggiornato: riprova tra qualche secondo." : "Nessuna connessione: riprova quando sei online."); return;
+  }
+  syncBusy = false; document.getElementById("key-pw").value = ""; back();
   await syncNow();
 }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function syncFree() { for (let i = 0; i < 50 && syncBusy; i++) await sleep(200); return !syncBusy; }
 function syncCard() {
   const status = h("p", { id: "sync-status" }, "");
   if (!syncOn()) return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"), status,
     h("button", { type: "button", class: "btn ghost", onclick: () => window.__lockApp() }, "Blocca e riapri con la password"));
-  if (syncState === "key") {
-    const pw = h("input", { type: "password", class: "inp", id: "sy-pw", autocomplete: "current-password", placeholder: "Password nuova", "aria-label": "Password nuova" });
-    const go = h("button", { type: "submit", class: "btn" }, "Sblocca");
-    return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"), status,
-      h("form", { class: "row", onsubmit: e => { e.preventDefault(); enterNewPassword(pw.value, go); } }, pw, go),
-      h("p", { class: "hint" }, "Versione dell'app: " + APP_VERSION + ". Deve essere uguale su tutti i dispositivi."));
-  }
   if (hasToken() && syncState !== "token") return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"), status,
     h("p", { class: "hint" }, "Ogni modifica si salva da sola online (nel tuo repository GitHub, cifrata con la password) e compare sugli altri dispositivi."),
     h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn ghost", onclick: () => syncNow() }, "Sincronizza ora")),
@@ -1273,10 +1294,11 @@ function renderImpostazioni() {
     h("p", null, "I dati sono salvati in questo browser. Telefono e computer non si sincronizzano da soli: per spostarli esporta il backup su un dispositivo e importalo sull'altro."),
     h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn", onclick: exportBackup }, "Esporta backup"), h("button", { type: "button", class: "btn ghost", onclick: () => { file.value = ""; file.click(); } }, "Importa backup"), file),
     h("p", { class: "hint" }, "«Importa backup» sostituisce piani, pasti tipici, alimenti, note e impostazioni di questo dispositivo con quelli del file. I giorni del Registro si aggiungono a quelli già salvati.")));
-  const p1 = h("input", { type: "password", class: "inp", id: "pw-new", autocomplete: "new-password" }), p2 = h("input", { type: "password", class: "inp", id: "pw-new2", autocomplete: "new-password" });
+  const pwIn = id => h("input", { type: "text", class: "inp", id: id, autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false" }), p1 = pwIn("pw-new"), p2 = pwIn("pw-new2");
   out.push(h("section", { class: "card" }, h("h2", null, "Password"),
-    h("p", null, "La password nuova vale subito. Sugli altri dispositivi l'app te la chiede una volta, in Impostazioni."),
+    h("p", null, "La password nuova vale subito. La vedi mentre la scrivi, così sei sicuro di com'è. Gli altri dispositivi te la chiedono una volta."),
     h("div", { class: "grid2" }, field("Nuova password", p1), field("Ripeti la password", p2)),
+    ui.newPw ? h("p", { class: "note" }, "Password cambiata. Quella nuova è: ", h("strong", null, ui.newPw)) : null,
     h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn", onclick: e => changePassword(p1.value, p2.value, e.currentTarget) }, "Cambia password"),
       armed("Blocca l'app", "Confermi? Servirà la password", () => window.__lockApp(), "ghost"))));
   return out;
@@ -1301,22 +1323,32 @@ function onBackupFile(e) {
   }).catch(() => toast("File non valido: scegli un backup esportato da Contacalorie."));
 }
 async function changePassword(a, b, btn) {
+  a = a.trim(); b = b.trim();
   if (a.length < 6) { toast("La password deve avere almeno 6 caratteri."); return; }
   if (a !== b) { toast("Le due password non coincidono."); return; }
   const label = btn.textContent; btn.disabled = true; btn.textContent = "Cambio…";
   const back = msg => { btn.disabled = false; btn.textContent = label; toast(msg); };
-  await syncNow();
-  if (syncBusy || syncState !== "ok") { back("Password non cambiata: prima l'app deve essere «Sincronizzato»."); return; }
-  const old = sync.key; syncBusy = true;
-  try {
-    sync.key = await deriveSyncKey(a);
-    if (!(await putRemote(sync.lastSha))) throw codeErr("offline");
-    try { localStorage.setItem(KEY_LS, sync.key); } catch (e) {}
-  } catch (e) { sync.key = old; syncBusy = false; back("Password non cambiata: riprova tra poco."); return; }
-  syncBusy = false;
-  ["pw-new", "pw-new2"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
-  back("Password cambiata.");
-  scheduleSync(800);
+  await syncFree(); await syncNow();
+  if (!(await syncFree()) || syncState !== "ok") { back("Password non cambiata: prima l'app deve essere «Sincronizzato»."); return; }
+  const old = sync.key, oldUpd = db.updated; syncBusy = true;
+  /* data nuova: così una lettura in ritardo da GitHub (ancora con la password vecchia) si riconosce e si ignora */
+  const upd = db.updated = new Date(Math.max(Date.now(), (Date.parse(db.updated) || 0) + 1)).toISOString();
+  let done = false, lost = false;
+  try { sync.key = await deriveSyncKey(a); done = !!(await putRemote(sync.lastSha)); } catch (e) { lost = e && e.code === "offline"; }
+  if (!done && lost) { /* risposta persa: guardo online se il cambio è arrivato lo stesso */
+    for (let i = 0; i < 3 && !done; i++) {
+      await sleep(1500);
+      try { const r = await fetchRemote(); await decryptPayload(r.file); sync.lastSha = r.sha; sync.remoteUpdated = r.file.updated; sync.dirty = db.updated !== r.file.updated; done = true; } catch (e) {}
+    }
+  }
+  if (!done) {
+    sync.key = old; if (db.updated === upd) db.updated = oldUpd;
+    saveSync(); syncBusy = false; back(lost ? "Connessione persa: password non cambiata, riprova." : "Password non cambiata: riprova tra poco."); return;
+  }
+  try { localStorage.setItem(KEY_LS, sync.key); } catch (e) {}
+  persist(); saveSync(); syncBusy = false;
+  ui.newPw = a; back("Password cambiata."); if (ui.tab === "impostazioni") render();
+  scheduleSync(3000);
 }
 
 /* ---------- PDF ---------- */
@@ -1429,7 +1461,7 @@ function render() {
 }
 function setTab(tab) {
   if (TABS.indexOf(tab) < 0) tab = "piano";
-  if (tab !== ui.tab) ui.resetScroll = true;
+  if (tab !== ui.tab) { ui.resetScroll = true; ui.newPw = ""; }
   ui.tab = tab;
   try { history.replaceState(null, "", "#" + tab); } catch (e) {}
   render();
@@ -1457,6 +1489,8 @@ window.addEventListener("hashchange", () => { if (takeIncomingFood()) return; co
 
 load();
 document.getElementById("sync-chip").addEventListener("click", () => setTab("impostazioni"));
+document.getElementById("key-dlg").addEventListener("cancel", e => e.preventDefault());
+document.getElementById("key-form").addEventListener("submit", e => { e.preventDefault(); enterNewPassword(document.getElementById("key-pw").value); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; tickDays(); if (syncOn()) scheduleSync(200); });
 let lastW = window.innerWidth;
 window.addEventListener("resize", () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; if (ui.tab === "registro") render(); } });
@@ -1537,7 +1571,7 @@ if (incoming) takeIncomingFood();
       if (!pw.value) return;
       btn.disabled = true; btn.textContent = "Apro…"; err.hidden = true;
       var pwv = pw.value;
-      checkPassword(pwv).then(function (ok) {
+      checkPassword(pwv).catch(function (x) { if (pwv.trim() === pwv) throw x; return checkPassword(pwv.trim()); }).then(function (ok) {
         if (ok.seed) window.__SEED = ok.seed;
         lsSet("contacalorie-synckey", ok.key);
         lsSet(FLAG, document.getElementById("gate-remember").checked ? meta.salt : null); lsSet(FLAG + "-next", null);
