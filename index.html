@@ -732,7 +732,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "29/12/2026 14:05";
+const APP_VERSION = "29/12/2026 14:08";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -912,54 +912,6 @@ async function enterNewPassword(pw, btn) {
   } catch (e) { sync.key = old; syncBusy = false; back(e && e.code === "key" ? "Password errata." : "Nessuna connessione: riprova quando sei online."); return; }
   syncBusy = false;
   await syncNow();
-}
-/* modifiche del 29/12 (12:34-12:54) cifrate con un'altra password: si riprendono dalla cronologia di GitHub */
-const LOST = { ref: "b13b9e3a9f2cdcd72d133894f9ff8e3d8d6330dd", flag: "contacalorie-recupero" };
-async function recoverLost(typed, btn) {
-  if (!typed.trim()) { toast("Scrivi la password."); return; }
-  const label = btn.textContent; btn.disabled = true; btn.textContent = "Provo…";
-  const back = msg => { btn.disabled = false; btn.textContent = label; toast(msg); };
-  let file;
-  try {
-    const r = await gh("GET", "/contents/" + REPO.path + "?ref=" + LOST.ref);
-    if (!r.ok) throw codeErr("offline");
-    file = JSON.parse(atob(String((await r.json()).content || "").replace(/\s/g, "")));
-  } catch (e) { back("Nessuna connessione: riprova tra poco."); return; }
-  const tries = (() => {
-    const s = typed.trim(), out = new Set(), add = x => { if (x) out.add(x); };
-    const parts = s.split(/[\s\-–—_]+/).filter(Boolean);
-    const caseFns = [w => w, w => w.toLowerCase(), w => w.toUpperCase(),
-      w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(), w => w.charAt(0).toLowerCase() + w.slice(1)];
-    for (const sep of ["-", "_", " ", ""]) {
-      for (const cf of caseFns) add(parts.map(cf).join(sep));
-      add(parts.map((w, i) => i === 0 ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase()).join(sep));
-    }
-    [typed, s, s.toLowerCase(), s.toUpperCase(), s.charAt(0).toUpperCase() + s.slice(1), s.charAt(0).toLowerCase() + s.slice(1),
-     s + " ", " " + s, s.replace(/\s+/g, ""), s.replace(/[\s–—]+/g, "-"), s.replace(/[–—]/g, "-"),
-     s.replace(/[.!?,;:]+$/, ""), s + s].forEach(add);
-    return [...out];
-  })();
-  for (const pw of tries) {
-    let obj;
-    try {
-      const key = await crypto.subtle.importKey("raw", b64d(await deriveSyncKey(pw)), "AES-GCM", false, ["decrypt"]);
-      obj = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(file.iv) }, key, b64d(file.ct))));
-    } catch (e) { continue; }
-    const prev = clone(db);
-    db = normalize(obj.db); db.registro = mergeReg(prev.registro, db.registro);
-    try { localStorage.setItem(LOST.flag, "1"); } catch (e) {}
-    commit("Modifiche delle 12:54 recuperate.", { label: "Annulla", fn: () => { db = prev; try { localStorage.removeItem(LOST.flag); } catch (e) {} commit(); } });
-    return;
-  }
-  back("Non è questa: provane un'altra.");
-}
-function lostCard() {
-  if (lsGet(LOST.flag)) return null;
-  const pw = h("input", { type: "text", class: "inp", id: "lost-pw", autocomplete: "off", autocapitalize: "none", spellcheck: "false", placeholder: "Password messa alle 12:34", "aria-label": "Password messa alle 12:34" });
-  const go = h("button", { type: "submit", class: "btn" }, "Recupera");
-  return h("section", { class: "card" }, h("h2", null, "Recupera le modifiche delle 12:54"),
-    h("p", null, "Scrivi la password nuova messa in incognito. Si vede mentre la scrivi e puoi provare quante volte vuoi."),
-    h("form", { class: "row", onsubmit: e => { e.preventDefault(); recoverLost(pw.value, go); } }, pw, go));
 }
 function syncCard() {
   const status = h("p", { id: "sync-status" }, "");
@@ -1294,7 +1246,7 @@ function profileCalc(s) {
   return r;
 }
 function renderImpostazioni() {
-  const s = db.settings, out = [syncCard(), lostCard()].filter(Boolean);
+  const s = db.settings, out = [syncCard()];
   const numIn = (key, label, required) => field(label, h("input", { type: "number", class: "inp", id: "set-" + key, min: "0", step: "any", inputmode: "decimal", value: s[key] == null ? "" : String(s[key]), onchange: e => {
     const n = num(e.target.value);
     if (n == null || n <= 0) { if (required) { toast("Scrivi un numero maggiore di zero."); render(); return; } delete s[key]; }
