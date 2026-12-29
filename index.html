@@ -732,7 +732,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "27/12/2026 17:40";
+const APP_VERSION = "29/12/2026 13:40";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -748,7 +748,7 @@ function saveSync() { try { localStorage.setItem(SYNC_LS, JSON.stringify(sync));
 const SYNC_TXT = {
   off: "Apri l'app con la password per sincronizzare.", link: "Da collegare a GitHub: serve il token, una volta sola.",
   ok: "Sincronizzato.", busy: "Sincronizzo…", pending: "Modifiche in attesa di essere salvate online.",
-  offline: "Nessuna connessione: salvo online appena torna la rete.", key: "La password è cambiata su un altro dispositivo: blocca l'app e riaprila con la password nuova.",
+  offline: "Nessuna connessione: salvo online appena torna la rete.", key: "La password è cambiata su un altro dispositivo: scrivila qui sotto.",
   token: "GitHub rifiuta il token (scaduto o senza permesso di scrittura): incollane uno nuovo qui sotto."
 };
 const CHIP_TXT = { off: "Non sincronizzato", link: "Da collegare", ok: "Sincronizzato", busy: "Sincronizzo…", pending: "Da salvare online", offline: "Offline", key: "Errore sincronizzazione", token: "Errore sincronizzazione" };
@@ -761,7 +761,7 @@ function drawChip() {
   const line = document.getElementById("sync-status");
   if (line) line.textContent = (SYNC_TXT[syncState] || "") + (sync.lastOk && syncState === "ok" ? " Ultimo controllo: " + fmtWhen(sync.lastOk) + "." : "") + (sync.remoteUpdated ? " Ultima modifica salvata online: " + fmtWhen(sync.remoteUpdated) + "." : "");
 }
-function setSyncState(s) { const was = syncState; syncState = s; drawChip(); if (was !== s && ui.tab === "impostazioni" && (was === "link" || s === "link" || s === "token" || was === "token")) render(); }
+function setSyncState(s) { const was = syncState; syncState = s; drawChip(); if (was !== s && ui.tab === "impostazioni" && (was === "link" || s === "link" || s === "token" || was === "token" || s === "key" || was === "key")) render(); }
 function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
 const codeErr = code => Object.assign(new Error(code), { code: code });
 function gh(method, path, body, token) {
@@ -840,7 +840,7 @@ async function takeInbox() {
 async function syncNow() {
   if (!syncOn()) { setSyncState("off"); return; }
   if (syncBusy) { syncAgain = true; return; }
-  syncBusy = true; if (hasToken()) setSyncState("busy");
+  syncBusy = true; if (hasToken() && syncState !== "key") setSyncState("busy"); /* in stato «key» non ridisegno: potrei cancellare la password mentre la scrivi */
   try {
     for (let round = 0; round < 3; round++) {
       const remote = await fetchRemote();
@@ -896,10 +896,34 @@ async function linkGithub(token, btn) {
   if (syncState === "token") { toast("GitHub non accetta scritture con questo token: nei permessi «Contents» deve essere «Read and write» e il repository «contacalorie» deve essere selezionato."); render(); return; }
   render(); toast(syncState === "ok" ? "Fatto: i dati si salvano online e gli altri dispositivi si collegano da soli." : "Collegato: salvo online appena c'è connessione.");
 }
+/* password cambiata altrove: la provo sui dati online e, se li apre, la tengo */
+async function enterNewPassword(pw, btn) {
+  if (!pw) { toast("Scrivi la password nuova."); return; }
+  const label = btn.textContent, old = sync.key; btn.disabled = true; btn.textContent = "Controllo…";
+  const back = msg => { btn.disabled = false; btn.textContent = label; toast(msg); };
+  if (syncBusy) { back("Riprova tra un secondo."); return; }
+  syncBusy = true;
+  try {
+    const k = await deriveSyncKey(pw), remote = await fetchRemote();
+    sync.key = k;
+    if (remote) await decryptPayload(remote.file);
+    try { localStorage.setItem(KEY_LS, k); } catch (e) {}
+    saveSync();
+  } catch (e) { sync.key = old; syncBusy = false; back(e && e.code === "key" ? "Password errata." : "Nessuna connessione: riprova quando sei online."); return; }
+  syncBusy = false;
+  await syncNow();
+}
 function syncCard() {
   const status = h("p", { id: "sync-status" }, "");
   if (!syncOn()) return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"), status,
     h("button", { type: "button", class: "btn ghost", onclick: () => window.__lockApp() }, "Blocca e riapri con la password"));
+  if (syncState === "key") {
+    const pw = h("input", { type: "password", class: "inp", id: "sy-pw", autocomplete: "current-password", placeholder: "Password nuova", "aria-label": "Password nuova" });
+    const go = h("button", { type: "submit", class: "btn" }, "Sblocca");
+    return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"), status,
+      h("form", { class: "row", onsubmit: e => { e.preventDefault(); enterNewPassword(pw.value, go); } }, pw, go),
+      h("p", { class: "hint" }, "Versione dell'app: " + APP_VERSION + ". Deve essere uguale su tutti i dispositivi."));
+  }
   if (hasToken() && syncState !== "token") return h("section", { class: "card" }, h("h2", null, "Sincronizzazione"), status,
     h("p", { class: "hint" }, "Ogni modifica si salva da sola online (nel tuo repository GitHub, cifrata con la password) e compare sugli altri dispositivi."),
     h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn ghost", onclick: () => syncNow() }, "Sincronizza ora")),
@@ -1251,9 +1275,9 @@ function renderImpostazioni() {
     h("p", { class: "hint" }, "«Importa backup» sostituisce piani, pasti tipici, alimenti, note e impostazioni di questo dispositivo con quelli del file. I giorni del Registro si aggiungono a quelli già salvati.")));
   const p1 = h("input", { type: "password", class: "inp", id: "pw-new", autocomplete: "new-password" }), p2 = h("input", { type: "password", class: "inp", id: "pw-new2", autocomplete: "new-password" });
   out.push(h("section", { class: "card" }, h("h2", null, "Password"),
-    h("p", null, "Per cambiare password l'app scarica un nuovo index.html con i dati di adesso, protetti dalla nuova password. Caricalo su GitHub al posto del vecchio."),
+    h("p", null, "La password nuova vale subito. Sugli altri dispositivi l'app te la chiede una volta, in Impostazioni."),
     h("div", { class: "grid2" }, field("Nuova password", p1), field("Ripeti la password", p2)),
-    h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn", onclick: () => rebuildPage(p1.value, p2.value) }, "Scarica il nuovo index.html"),
+    h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn", onclick: e => changePassword(p1.value, p2.value, e.currentTarget) }, "Cambia password"),
       armed("Blocca l'app", "Confermi? Servirà la password", () => window.__lockApp(), "ghost"))));
   return out;
 }
@@ -1276,22 +1300,23 @@ function onBackupFile(e) {
     commit("Backup importato: " + Object.keys(db.plans).length + " piani, " + Object.keys(db.meals).length + " pasti tipici, " + Object.keys(db.foods).length + " alimenti.", { label: "Annulla", fn: () => { db = prev; commit(); } });
   }).catch(() => toast("File non valido: scegli un backup esportato da Contacalorie."));
 }
-function rebuildPage(a, b) {
+async function changePassword(a, b, btn) {
   if (a.length < 6) { toast("La password deve avere almeno 6 caratteri."); return; }
   if (a !== b) { toast("Le due password non coincidono."); return; }
-  const tag = "<script id=\"seed-data\" type=\"application/json\">", close = "</" + "script>";
-  fetch(location.href.split("#")[0], { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("http"); return r.text(); }).then(src => {
-    const start = src.lastIndexOf(tag), end = start < 0 ? -1 : src.indexOf(close, start);
-    if (start < 0 || end < 0) throw new Error("seed");
-    return window.__encryptSeed(db, a).then(blob => {
-      const html = src.slice(0, start) + tag + JSON.stringify(blob) + close + src.slice(end + close.length);
-      saveBlob(new Blob([html], { type: "text/html" }), "index.html");
-      window.__rememberSalt(blob.salt);
-      ["pw-new", "pw-new2"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
-      toast("Scaricato il nuovo index.html: caricalo su GitHub al posto del vecchio.");
-      deriveSyncKey(a).then(k => { try { localStorage.setItem(KEY_LS, k); } catch (e) {} sync.key = k; sync.dirty = true; db.updated = new Date().toISOString(); persist(); saveSync(); syncNow(); });
-    });
-  }).catch(() => toast("Non riesco a leggere la pagina: apri l'app dal suo indirizzo su GitHub e riprova."));
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Cambio…";
+  const back = msg => { btn.disabled = false; btn.textContent = label; toast(msg); };
+  await syncNow();
+  if (syncBusy || syncState !== "ok") { back("Password non cambiata: prima l'app deve essere «Sincronizzato»."); return; }
+  const old = sync.key; syncBusy = true;
+  try {
+    sync.key = await deriveSyncKey(a);
+    if (!(await putRemote(sync.lastSha))) throw codeErr("offline");
+    try { localStorage.setItem(KEY_LS, sync.key); } catch (e) {}
+  } catch (e) { sync.key = old; syncBusy = false; back("Password non cambiata: riprova tra poco."); return; }
+  syncBusy = false;
+  ["pw-new", "pw-new2"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+  back("Password cambiata.");
+  scheduleSync(800);
 }
 
 /* ---------- PDF ---------- */
@@ -1468,20 +1493,32 @@ if (incoming) takeIncomingFood();
       return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(meta.iv) }, key, b64d(meta.ct));
     }).then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); });
   }
+  /* i dati online: la password giusta è quella che li apre (dopo un cambio password, la pagina ha ancora quella iniziale) */
+  function fetchOnline() {
+    return fetch("https://api.github.com/repos/michele-massa/contacalorie/contents/dati.json?ref=dati&t=" + Date.now(), { cache: "no-store", headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j ? JSON.parse(atob(String(j.content || "").replace(/\s/g, ""))) : null; }).catch(function () { return null; });
+  }
+  function openOnline(file, k) {
+    return crypto.subtle.importKey("raw", b64d(k), "AES-GCM", false, ["decrypt"]).then(function (key) {
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(file.iv) }, key, b64d(file.ct));
+    }).then(function (buf) { var o = JSON.parse(new TextDecoder().decode(buf)); return o && o.db ? o.db : o; });
+  }
+  function checkPassword(pw) {
+    return Promise.all([deriveSyncKey(pw), fetchOnline()]).then(function (a) {
+      var k = a[0], file = a[1];
+      if (file) return openOnline(file, k).then(function (db) { return { key: k, seed: db }; }, function () {
+        return decryptSeed(pw).then(function () { throw new Error("Questa è la password vecchia: usa quella nuova."); }, function () { throw new Error("Password errata."); });
+      });
+      if (lsGet("contacalorie-synckey") === k) return { key: k, seed: null };
+      return decryptSeed(pw).then(function (seed) { return { key: k, seed: seed }; }, function () { throw new Error("Password errata, oppure manca la connessione per controllarla."); });
+    });
+  }
   function deriveSyncKey(pw) {
     var enc = new TextEncoder();
     return crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]).then(function (base) {
       return crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode("contacalorie-sync|michele-massa/contacalorie"), iterations: 310000, hash: "SHA-256" }, base, 256);
     }).then(function (bits) { return b64e(bits); });
   }
-  window.__encryptSeed = function (obj, pw) {
-    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), iter = 310000;
-    return deriveKey(pw, salt, iter).then(function (key) {
-      return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
-    }).then(function (ct) { return { v: 1, iter: iter, salt: b64e(salt), iv: b64e(iv), ct: b64e(ct) }; });
-  };
-  window.__checkPassword = function (pw) { return decryptSeed(pw).then(function () { return true; }, function () { return false; }); };
-  window.__rememberSalt = function (salt) { if (lsGet(FLAG)) lsSet(FLAG + "-next", salt); };
   window.__lockApp = function () { lsSet(FLAG, null); lsSet(FLAG + "-next", null); location.reload(); };
   var started = false;
   function start() { if (started) return; started = true; gate.hidden = true; app.hidden = false; window.__startApp(); }
@@ -1500,14 +1537,13 @@ if (incoming) takeIncomingFood();
       if (!pw.value) return;
       btn.disabled = true; btn.textContent = "Apro…"; err.hidden = true;
       var pwv = pw.value;
-      decryptSeed(pwv).then(function (seed) {
-        window.__SEED = seed;
-        return deriveSyncKey(pwv).then(function (k) { lsSet("contacalorie-synckey", k); }, function () {}).then(function () {
-          lsSet(FLAG, document.getElementById("gate-remember").checked ? meta.salt : null); lsSet(FLAG + "-next", null);
-          start();
-        });
-      }).catch(function () {
-        err.hidden = false; err.textContent = "Password errata."; btn.disabled = false; btn.textContent = "Apri"; try { pw.select(); } catch (x) {}
+      checkPassword(pwv).then(function (ok) {
+        if (ok.seed) window.__SEED = ok.seed;
+        lsSet("contacalorie-synckey", ok.key);
+        lsSet(FLAG, document.getElementById("gate-remember").checked ? meta.salt : null); lsSet(FLAG + "-next", null);
+        start();
+      }).catch(function (x) {
+        err.hidden = false; err.textContent = x && x.message || "Password errata."; btn.disabled = false; btn.textContent = "Apri"; try { pw.select(); } catch (y) {}
       });
     });
   }

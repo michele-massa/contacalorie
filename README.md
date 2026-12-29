@@ -19,4 +19,4 @@ Con il piano gratuito di GitHub, per usare Pages il repository deve essere pubbl
 
 - Ogni dispositivo salva i dati nel proprio browser: telefono e computer non si sincronizzano da soli.
 - **Impostazioni → Esporta backup / Importa backup** per salvare i dati o spostarli tra dispositivi.
-- **Impostazioni → Password** scarica un nuovo `index.html` con i dati attuali protetti dalla nuova password: caricalo su GitHub al posto del vecchio.
+- **Impostazioni → Password** cambia la password subito; gli altri dispositivi la chiedono una volta.
