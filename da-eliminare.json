@@ -1,0 +1,3 @@
+[
+ { "cerca": "^(?=.*(gelato|cialda|cono|coppetta))(?=.*(coppetta|([0-9]|due|tre) gusti))" }
+]
