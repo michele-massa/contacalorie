@@ -745,7 +745,7 @@ function renameRefs(oldName, newName) { const o = norm(oldName); eachRowList(row
 /* ---------- sincronizzazione (GitHub, ramo «dati») ----------
    Il token si incolla una volta sola, su un dispositivo. Viene salvato online insieme ai dati,
    cifrato con la password: gli altri dispositivi lo ricevono da soli quando aprono l'app. */
-const APP_VERSION = "29/12/2026 14:28";
+const APP_VERSION = "31/12/2026 14:20";
 const REPO = { owner: "michele-massa", repo: "contacalorie", branch: "dati", path: "dati.json" };
 const SYNC_LS = "contacalorie-sync", KEY_LS = "contacalorie-synckey";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Contacalorie&description=Sincronizzazione+app+Contacalorie&target_name=michele-massa&expires_in=365&contents=write";
@@ -854,6 +854,34 @@ async function takeInbox() {
     await gh("DELETE", "/contents/in-arrivo.json", { message: "Alimenti in arrivo caricati nell'app", sha: j.sha, branch: REPO.branch });
   } catch (e) {}
 }
+/* alimenti da eliminare (file da-eliminare.json del ramo «dati», scritto da Claude quando glielo chiedo in chat):
+   lista di nomi esatti, oppure { "cerca": "regola" } per tutti i nomi che corrispondono. Le righe dei piani non cambiano. */
+async function takeRemovals() {
+  try {
+    const r = await gh("GET", "/contents/da-eliminare.json?ref=" + REPO.branch + "&t=" + Date.now());
+    if (!r.ok) return;
+    const j = await r.json();
+    let items = [];
+    try { items = JSON.parse(td.decode(b64d(String(j.content || "").replace(/\s/g, "")))); } catch (e) { items = []; }
+    const rules = [];
+    (Array.isArray(items) ? items : []).forEach(it => {
+      if (typeof it === "string" && it.trim()) rules.push(f => norm(f.name) === norm(it));
+      else if (it && typeof it.cerca === "string" && it.cerca) { const re = new RegExp(it.cerca); rules.push(f => re.test(plainName(f.name))); }
+    });
+    const ids = Object.keys(db.foods).filter(id => rules.some(t => t(db.foods[id])));
+    if (ids.length) {
+      if (closeDays()) saveReg();
+      const saved = {}; let rows = 0;
+      ids.forEach(id => { saved[id] = db.foods[id]; rows += usage(db.foods[id].name); delete db.foods[id]; });
+      db.updated = new Date().toISOString(); persist(); sync.dirty = true; saveSync();
+      const sha = await putRemote(sync.lastSha);
+      render();
+      toast((ids.length === 1 ? "Eliminato 1 alimento." : "Eliminati " + ids.length + " alimenti.") + (rows ? " Righe del piano o dei pasti tipici rimaste senza kcal: " + rows + "." : ""), { label: "Annulla", fn: () => { Object.assign(db.foods, saved); commit(); } });
+      if (!sha) return;
+    }
+    await gh("DELETE", "/contents/da-eliminare.json", { message: "Alimenti eliminati dall'app", sha: j.sha, branch: REPO.branch });
+  } catch (e) {}
+}
 async function syncNow() {
   if (!syncOn()) { setSyncState("off"); return; }
   if (syncBusy) { syncAgain = true; return; }
@@ -891,7 +919,7 @@ async function syncNow() {
       const sha = await putRemote(remote ? remote.sha : null);
       if (sha) break;
     }
-    if (hasToken()) await takeInbox();
+    if (hasToken()) { await takeInbox(); await takeRemovals(); }
     sync.lastOk = new Date().toISOString(); saveSync();
     setSyncState(!hasToken() ? "link" : sync.dirty ? "pending" : "ok");
   } catch (e) {
