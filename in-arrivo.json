@@ -1,0 +1,55 @@
+[
+ {
+  "name": "Gelato biscotto (2 gusti 70 g, 3 gusti 50 g)",
+  "kcal": 225,
+  "prot": 2.7,
+  "carb": 33,
+  "fat": 9,
+  "note": "⚠️ STIMA: media di 3 gelati al biscotto confezionati"
+ },
+ {
+  "name": "Gelato fondente (2 gusti 70 g, 3 gusti 50 g)",
+  "kcal": 222,
+  "prot": 3.8,
+  "carb": 28.2,
+  "sug": 21,
+  "fat": 11,
+  "note": "⚠️ STIMA: kcal e zuccheri di un fondente Majani, il resto da un gelato al cioccolato"
+ },
+ {
+  "name": "Gelato amarena (2 gusti 70 g, 3 gusti 50 g)",
+  "kcal": 202,
+  "prot": 2.8,
+  "carb": 30.7,
+  "sug": 26,
+  "fat": 7.4,
+  "note": "⚠️ STIMA: media di 3 variegati all'amarena confezionati"
+ },
+ {
+  "name": "Gelato fragola (2 gusti 70 g, 3 gusti 50 g)",
+  "kcal": 130,
+  "prot": 0.9,
+  "carb": 33.7,
+  "sug": 33.7,
+  "fat": 0,
+  "note": "⚠️ STIMA: gusto alla frutta senza latte"
+ },
+ {
+  "name": "Gelato limone (2 gusti 70 g, 3 gusti 50 g)",
+  "kcal": 132,
+  "prot": 0.9,
+  "carb": 34.2,
+  "sug": 34.2,
+  "fat": 0,
+  "note": "⚠️ STIMA: sorbetto al limone confezionato, tabelle INRAN"
+ },
+ {
+  "name": "Cialda gelato (15 g)",
+  "kcal": 417,
+  "prot": 8.1,
+  "carb": 79,
+  "sug": 6,
+  "fat": 6.9,
+  "note": "⚠️ STIMA: 1 cialda ≈ 15 g"
+ }
+]
